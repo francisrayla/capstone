@@ -10,14 +10,5 @@ import AttentionQueue from "@/components/AttentionQueue";
 export default function DashboardTodo() {
   const { items, loading } = useAttention();
 
-  return (
-    <AttentionQueue
-      title="To do"
-      subtitle="What needs you right now. It updates by itself."
-      items={items}
-      loading={loading}
-      emptyTitle="You're all caught up"
-      emptyText="Nothing needs you right now. We'll list it here when something does."
-    />
-  );
+  return <AttentionQueue title="To do" items={items} loading={loading} />;
 }
