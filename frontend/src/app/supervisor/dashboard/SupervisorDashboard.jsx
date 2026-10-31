@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import DashboardTodo from "@/components/DashboardTodo";
 import NavIcon from "@/components/NavIcon";
 import { fetchSupervisorData } from "@/lib/supervisorApi";
 import { greeting } from "@/lib/timeAgo";
@@ -77,6 +78,8 @@ export default function SupervisorDashboard() {
       </DashHeader>
 
       {error && <Notice onRetry={retry}>We couldn&apos;t load your dashboard. Check your connection and try again.</Notice>}
+
+      <DashboardTodo />
 
       {!error && !loading && dashboard?.company_location_set === false && (
         <Link href="/supervisor/settings/location" className="k-note is-warn">

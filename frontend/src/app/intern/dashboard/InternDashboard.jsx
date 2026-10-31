@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import DashboardTodo from "@/components/DashboardTodo";
 import { useCurrentUser } from "@/lib/UserContext";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useTaskLive } from "@/lib/useTaskLive";
@@ -120,6 +121,8 @@ export default function InternDashboard() {
       </DashHeader>
 
       {error && <Notice onRetry={retry}>We couldn&apos;t load your dashboard. Check your connection and try again.</Notice>}
+
+      <DashboardTodo />
 
       {loading ? (
         <>

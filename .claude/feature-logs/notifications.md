@@ -1,6 +1,6 @@
 # Notifications (in-app bell, history, realtime)
 last_commit: 3c11df6 + uncommitted
-updated: 2026-10-29
+updated: 2026-10-31
 
 ## Map (where the code lives)
 - backend/app/Services/NotificationService.php — send (L22) creates row + broadcast (try/catch, Reverb failure never breaks caller); toSuperadmin, toSchoolCoordinators, toSchoolDean (new: audience `dean`, targets the school's dean user, skip+log if none), toUser. ~31 call sites in backend/app go through it.
@@ -23,6 +23,8 @@ updated: 2026-10-29
 - STORAGE PROXY (2026-10-10): frontend/src/app/storage/[...path]/route.js replaces the /storage rewrite in next.config.js (GET/HEAD, forwards content-type/length/range/etag, sets nosniff + restrictive CSP + no-referrer).
 - WEB PUSH (2026-10-29, uncommitted): no library; App\Services\WebPush does RFC 8291 encryption + VAPID (RFC 8292) with openssl (verified against the RFC 8291 test vector in WebPushTest). Keys: `php artisan webpush:keys` -> set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT on the backend AND queue services; without them push is off (WebPush::enabled). push_subscriptions table (user_id, endpoint_hash unique, endpoint, p256dh, auth); PushController GET /api/push, POST/DELETE /api/push/subscribe (all roles, own device only, https endpoints); NotificationService::send queues App\Jobs\SendPushNotification for important notifications (user_id, else role + school); 404/410 deletes the subscription. Frontend: public/sw.js push + notificationclick, lib/pushClient.js, components/PushToggle.jsx (on the notification history page of every role), proxy app/api/push. On Windows PHP, tests need OPENSSL_CONF=C:\xampp\php\extras\ssl\openssl.cnf. Tests: WebPushTest (6), PushNotificationsTest (10).
 
+- TO-DO MOVED BACK TO THE DASHBOARDS (2026-10-31, uncommitted): the 'Needs your attention' list is no longer in the bell or on the notification history page. components/DashboardTodo.jsx (useAttention + AttentionQueue, title 'To do', empty state 'You're all caught up') is rendered near the top of all 5 dashboards (intern, supervisor, coordinator, dean, superadmin). The bell shows notifications only and its red number is newCount only (no attention.badge). Backend GET /api/notifications/attention and NotificationAttentionTest unchanged. Supersedes the 2026-10-09 'list lives in the bell' notes in this file and dashboards.md.
+
 ## How it works
 - Backend action -> NotificationService::send/to* -> Notification row -> broadcast NotificationCreated on Reverb. Bell loads GET /notifications (audience_role, school_id, user_id) and listens live.
 - `important=false` rows are not shown in bell/history; they exist only to wake useLiveRefresh listeners (e.g. echoing an action to other tabs).
@@ -34,8 +36,8 @@ updated: 2026-10-29
 - Manual: run `php artisan reverb:start` and frontend; trigger an action (coordinator invites, plan change request, task approval); bell should update live for target role; mark read / mark all read; open role's /notifications page. Without Reverb, API still works (warning logged).
 
 ## History (newest first, keep only the last 5)
+- 2026-10-31 + uncommitted - To-do list moved from the bell/history page to the 5 dashboards; bell = notifications only - result: lint no new errors, build ok, browser check 13/13 (5 roles + mobile)
 - 2026-10-29 + uncommitted - WEB PUSH: alerts on a closed app via the service worker - result: WebPushTest 6/6 (RFC vector), PushNotificationsTest 10/10
 - 2026-10-15 eec7a93 + 3c11df6 — chat realtime re-verified for coordinator <-> dean on private user.{id}.messages (Reverb must be running; see messaging.md) — result: live badge + thread append ok
 - 2026-10-10 8c21eaf + uncommitted — cross-cutting QA realtime: 2 QA sessions on real Reverb: own private channels 200, other user / other role / other school / superadmin / no token = 403/401 (direct + via Next proxy), old token after re-login 401; bell updates live and reconnects with new subscriptions after token change; 7 MB heap. FIXED the /storage hardening: Next does not apply headers() to the external rewrite, so nosniff+CSP never reached the browser; /storage now served by src/app/storage/[...path]/route.js (adds the headers, html/svg -> octet-stream, no path traversal); next.config.js adds nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy, Permissions-Policy on every route and drops X-Powered-By (no CSP for pages: inline scripts) — result: headers verified with curl on dev :3011; needs a rebuild to reach :3010
 - 2026-10-10 8c21eaf + uncommitted — S2: notifications IDOR fixed (token-user scoping, markRead 404), Reverb chat+notifications moved to private channels with auth route + Next proxy, channel names renamed (dots), personal notifications no longer sent on the role channel — result: RealtimeAccessTest 12/12, live Reverb handshake ok
-- 2026-10-09 8c21eaf + uncommitted — phase A restyle: AttentionQueue is now a hairline list (no bordered colour boxes), bell/trigger 44px on phones, dark palette from globals tokens — result: bell checked light/dark 1440/390

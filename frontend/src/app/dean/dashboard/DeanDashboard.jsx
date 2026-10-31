@@ -8,6 +8,7 @@ import DownloadDocxButton from "@/components/narrative-report/DownloadDocxButton
 import { GROUPS, GROUP_ORDER } from "@/components/dean/monitoring";
 import { plural } from "@/lib/format";
 import { headAddress, headTitle } from "@/lib/headTitle";
+import DashboardTodo from "@/components/DashboardTodo";
 import { Card, Col, Cols, DashHeader, DashPage, InitialsAvatar, Notice, ProgressRow, SegmentedBar, Skel, StatusChip, TextLink } from "@/components/dash";
 
 // Same five groups as the Interns page; the bar colours say the same thing as the Pill tones there.
@@ -80,6 +81,9 @@ export default function DeanDashboard() {
 
       {error && <Notice onRetry={load}>We couldn&apos;t load your overview.</Notice>}
       {downloadError && <Notice>{downloadError}</Notice>}
+
+      <DashboardTodo />
+
       {!data && !error && (
         <>
           <Skel height={170} />

@@ -5,6 +5,7 @@ import { fetchSuperadminData } from "@/lib/superadminApi";
 import { getEcho } from "@/lib/echo";
 import { greeting } from "@/lib/timeAgo";
 import { plural } from "@/lib/format";
+import DashboardTodo from "@/components/DashboardTodo";
 import { Card, Cols, DashHeader, DashPage, Notice, SegmentedBar, StatusChip, TextLink } from "@/components/dash";
 import RevenuePanel from "./RevenuePanel";
 
@@ -110,6 +111,8 @@ export default function DashboardPage() {
       </DashHeader>
 
       {error && <Notice onRetry={retry}>We couldn&apos;t load the platform figures. Check your connection and try again.</Notice>}
+
+      <DashboardTodo />
 
       {/* Nothing is drawn until a first load worked, so a failed load never shows as zeros. */}
       {(loadedOnce || !error) && (<>

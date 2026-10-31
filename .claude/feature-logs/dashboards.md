@@ -1,6 +1,6 @@
 # Dashboards (all five roles): shared definitions, "needs attention" list (in the bell) + the dash UI kit
 last_commit: e79c6eb
-updated: 2026-10-10
+updated: 2026-10-31
 
 ## Map (where the code lives)
 - backend/app/Services/DeploymentSummaryService.php — summarize() adds `is_finished` + `display_status` (inactive | completed | invitation_pending | active); stats(rows) = on_list/active/completed/pending_accounts/average_hours_pct (coordinator, supervisor, Dean tiles).
@@ -16,6 +16,8 @@ updated: 2026-10-10
 - Pages: dean/dashboard/DeanDashboard.jsx (segmented bar card, progress rows, coordinator facts, timeline, plan line), coordinator/dashboard/CoordinatorDashboard.jsx (StatStrip of 5, PersonRow list + documents + evaluations), supervisor/dashboard/SupervisorDashboard.jsx (strip of 3, PersonRow list, "Red flags to check" figure -> /supervisor/attendance?flag=unchecked), intern/dashboard/InternDashboard.jsx (hours card with thick bar, tasks sorted overdue-first via dueDateUrgency, 7-day attendance strip from GET intern/attendance, facts card), superadmin/dashboard/SuperadminDashboard.jsx + RevenuePanel.jsx (money card, subscriptions segmented bar, inquiries/expiring lists, activity timeline).
 - Not available from the API: supervisor interns rows have no "behind" flag (chips there = Finished / "N to review"); coordinator rows use `attention` keys (no_clock_in/behind_hours).
 
+- TO-DO MOVED BACK TO THE DASHBOARDS (2026-10-31, uncommitted): the 'Needs your attention' list is no longer in the bell or on the notification history page. components/DashboardTodo.jsx (useAttention + AttentionQueue, title 'To do', empty state 'You're all caught up') is rendered near the top of all 5 dashboards (intern, supervisor, coordinator, dean, superadmin). The bell shows notifications only and its red number is newCount only (no attention.badge). Backend GET /api/notifications/attention and NotificationAttentionTest unchanged. Supersedes the 2026-10-09 'list lives in the bell' notes in this file and dashboards.md.
+
 ## How it works (definitions)
 - FINISHED = status completed OR approved hours (clock_in+clock_out, status approved) >= required_hours (>0). Same everywhere. ACTIVE = display_status active. PENDING ACCOUNT = pending_activation (own tile, not active/average). on_list = non-inactive and set up. AVERAGE HOURS = mean hours_progress_pct of on_list interns (finished at real %).
 - Finished/pending-account interns never get no_clock_in/behind_hours; Dean no_supervisor and scorecard skip finished; evaluation_due stays.
@@ -28,8 +30,8 @@ updated: 2026-10-10
 - Live: scratchpad dash3.mjs <roles> <themes> <WxH,..> <tag> (screenshots + overflow check; INTERN_EMAIL env for another intern), dash_focus.mjs (focus ring + contrast). Older: bell_check.mjs <role> (login, light/dark, 1440/390, dashboard has no queue/emoji, open bell, panel inside viewport), hist_check.mjs (/notifications pages), cdp_lib.mjs helpers.
 
 ## History (newest first, keep only the last 5)
+- 2026-10-31 + uncommitted - To-do list (attention queue) shown on every dashboard again, removed from the bell - result: browser check 13/13
 - 2026-10-10 8c21eaf + uncommitted — S4: coordinator/supervisor/superadmin/intern dashboards show a Notice with Try again when the API fails (figures hidden, no fake zeros; dean already did); dash-link 44px on phones; supervisor 'Your interns' rows link to the intern portfolio — result: shots 5 roles, eslint no new errors
 - 2026-10-09 8c21eaf + uncommitted — phase A: dash tokens became aliases of the global --ui-* palette (blue dark replaces charcoal), kit CSS moved into @layer components — result: dashboards re-shot light/dark 1440/390, contrast scan clean
 - 2026-10-09 8c21eaf + uncommitted — step 2 visual redesign of all 5 dashboards on a shared dash kit (light + dark tokens, no gradient banner/tile rows/emoji) — result: headless 5 roles x light/dark x 1440/390/320 no overflow, focus ring ok, contrast >= 4.63 (chips) / 5.04 (muted), 280/280 backend, build ok, eslint only the 2 pre-existing setName-in-effect errors
 - 2026-10-09 8c21eaf + uncommitted — queues moved from all 5 dashboards into the bell + history page (new attention endpoint), Lucide-only icons, no emoji, coordinator "Assign a Task" removed — result: 280/280 backend, headless 5 roles x light/dark x 1440/390 ok (panel inside viewport, no overflow, no queue on dashboards), build ok
-- 2026-10-09 8c21eaf + uncommitted — step 1 dashboard rework: one finished/active/average definition, no flags for finished/pending interns, AttentionQueue on all 5 dashboards, supervisor "Red flags to check" tile, intern next step — result: 256/256 backend, 390/1440 headless ok

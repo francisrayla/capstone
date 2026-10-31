@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import DashboardTodo from "@/components/DashboardTodo";
 import { fetchCoordinatorData } from "@/lib/coordinatorApi";
 import { greeting } from "@/lib/timeAgo";
 import { Card, Col, Cols, DashHeader, DashPage, Notice, PersonRow, Skel, StatStrip, TextLink } from "@/components/dash";
@@ -103,6 +104,8 @@ export default function CoordinatorDashboard() {
       </DashHeader>
 
       {error && <Notice onRetry={retry}>We couldn&apos;t load your dashboard. Check your connection and try again.</Notice>}
+
+      <DashboardTodo />
 
       {!error && (loading ? <Skel height={104} /> : <StatStrip items={figures} />)}
 

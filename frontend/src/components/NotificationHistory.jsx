@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/apiFetch";
-import { useAttention } from "@/lib/useAttention";
-import AttentionQueue from "@/components/AttentionQueue";
 import PushToggle from "@/components/PushToggle";
 import Pagination from "@/components/Pagination";
 import { Btn, DataList, EmptyState, Page, PageHeader, Section, SkeletonList } from "@/components/dash/page";
@@ -17,7 +15,6 @@ import { Btn, DataList, EmptyState, Page, PageHeader, Section, SkeletonList } fr
  */
 export default function NotificationHistory({ audienceRole, schoolId, userId, title = "Notifications" }) {
   const router = useRouter();
-  const attention = useAttention({ enabled: Boolean(audienceRole) });
   const [notifications, setNotifications] = useState([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -76,13 +73,6 @@ export default function NotificationHistory({ audienceRole, schoolId, userId, ti
       </PageHeader>
 
       <PushToggle />
-
-      <AttentionQueue
-        title="Needs your attention"
-        subtitle="Worked out live from your own data, so it is always up to date. These are not stored notifications."
-        items={attention.items}
-        loading={attention.loading}
-      />
 
       <Section flush>
         {loading && notifications.length === 0 ? (
