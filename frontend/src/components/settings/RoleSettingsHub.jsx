@@ -42,6 +42,7 @@ const HUBS = {
           { href: "/coordinator/settings/school", icon: "companies", title: "School information", description: "Your school's details. Only your school head can change them." },
           { href: "/coordinator/settings/courses", icon: "graduation", title: "Courses offered", description: "Pick the courses your school offers. Only these appear when you add or import interns." },
           { href: "/coordinator/settings/narrative", icon: "file", title: "Narrative report layout", description: "Letterhead, cover page and the sections of every intern's report." },
+          { href: "/coordinator/settings/evaluations", icon: "evaluations", title: "Who can see evaluations", description: "Keep evaluations for the supervisor only, or let interns read their own." },
           { href: "/coordinator/settings/requirements", icon: "list", title: "Requirements per course", description: "Choose which documents the interns of each course must submit." },
         ],
       },
