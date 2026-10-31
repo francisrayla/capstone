@@ -139,6 +139,10 @@ export default function ManageDeploymentModal({ intern, currentCompanyId, onClos
               <Input type="date" value={hoursForm.start_date} min={[startDateBounds().min, intern.start_date_raw].filter(Boolean).sort()[0]} max={[startDateBounds().max, intern.start_date_raw].filter(Boolean).sort().at(-1)} onChange={(e) => setHoursForm((f) => ({ ...f, start_date: e.target.value }))} />
             </FormField>
           </div>
+          <p className="k-hint">
+            The end date is worked out by the system from the start date, the required hours and the company&apos;s working day (weekends skipped).
+            {intern.end_date ? <> Now: <span className="font-semibold text-slate-700">{intern.end_date}</span>. It updates when you save.</> : " It shows here after you save."}
+          </p>
           {hoursError && <p className="k-note is-risk" role="alert">{hoursError}</p>}
           <div className="flex justify-end">
             <Btn variant="primary" type="submit" disabled={savingHours || hoursInvalid} className="max-sm:w-full">{savingHours ? "Saving…" : "Save"}</Btn>

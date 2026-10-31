@@ -1,6 +1,6 @@
 # Terms and Conditions + Privacy Notice acceptance
-last_commit: 182fb09
-updated: 2026-10-15
+last_commit: 182fb09 + uncommitted
+updated: 2026-10-29
 
 ## Map (where the code lives)
 - backend/config/internova.php — `terms_version` ('2026-10-15'): the ONE backend version string. Frontend twin: frontend/src/lib/legal.js TERMS_VERSION (+ TERMS_UPDATED_LABEL, getSupportEmail()). Bump BOTH when the text changes.
@@ -13,6 +13,7 @@ updated: 2026-10-15
 - frontend/src/components/TermsCheckbox.jsx — unchecked checkbox, label htmlFor, links open new tab, min-h-11 row, inline error (aria-invalid/describedby).
 - Used in app/inquiry/page.jsx (acceptTerms state; body `{...form, accept_terms}`; inline error after a failed submit) and app/accept-invite/[token]/page.jsx (termsError). Links also in app/page.jsx footer and app/login/Login.jsx.
 - Super Admin is never created through these paths. Other User::create calls (coordinator/dean invites) only create pending invited users; acceptance is stamped when they accept.
+- EDITABLE TERMS (2026-10-29, uncommitted): legal_documents table (slug terms|privacy, content, version, updated_by); LegalDocument::currentVersion() (newest edit, else config internova.terms_version) is now what registration/invitation stamp; public GET /api/legal also returns documents.{terms,privacy} (null = built-in text); Super Admin GET/PUT/DELETE /api/superadmin/legal[/{slug}] (SuperadminLegalController; PUT needs 200-60000 chars and a '# ' section line, new version Y-m-d.His Manila, unchanged text = no new version, DELETE = back to built-in); frontend app/superadmin/settings/legal/LegalEditor.jsx (hub card 'Terms and Privacy'), components/legalText.jsx (# title, blank-line paragraphs, '- ' bullets, **bold**), /terms and /privacy use the custom text when present (revalidate 60 s). Test: EditableLegalDocumentsTest (7).
 
 ## How it works
 Registration form and invitation accept both require accept_terms=true (422 message "You need to agree to the Terms and Conditions and the Privacy Notice to ..."). Version is whatever config('internova.terms_version') is at that moment. Existing users keep NULL (not blocked); a "re-accept on next login" prompt can be added later by comparing users.terms_version with config.
@@ -23,4 +24,5 @@ Registration form and invitation accept both require accept_terms=true (422 mess
 - Browser: /terms, /privacy at 1440 + 390, light + dark; invite page with unchecked box -> inline error.
 
 ## History (newest first, keep only the last 5)
+- 2026-10-29 + uncommitted - EDITABLE TERMS: Super Admin writes Terms and Privacy, public pages and new acceptances follow - result: EditableLegalDocumentsTest 7/7, TermsAcceptanceTest 7/7
 - 2026-10-15 182fb09 — feature built: columns, validation, pages, checkbox, links — result: 51/51 filtered tests, eslint clean on changed files, browser checked

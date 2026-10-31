@@ -49,6 +49,7 @@ class NarrativeProgressService
         $taskCounts = DB::table('task_assignees')->whereIn('deployment_id', $ids)
             ->selectRaw('deployment_id, count(distinct task_id) as n')->groupBy('deployment_id')->pluck('n', 'deployment_id');
         $photoRows = TaskProof::query()
+            ->where('task_proofs.kind', 'proof')
             ->join('task_assignees', 'task_assignees.task_id', '=', 'task_proofs.task_id')
             ->whereIn('task_assignees.deployment_id', $ids)
             ->get(['task_assignees.deployment_id as dep', 'task_proofs.file_path', 'task_proofs.mime_type']);

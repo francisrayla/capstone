@@ -118,6 +118,22 @@ class SupervisorCompanyScopeTest extends TestCase
         $this->assertSame($this->supA->id, (int) $two->fresh()->reviewed_by);
     }
 
+    public function test_a_supervisor_of_another_company_cannot_see_the_daily_logs(): void
+    {
+        $log = DailyActivity::create(['deployment_id' => $this->dep->id, 'activity_date' => '2026-05-04', 'title' => 'Private log', 'description' => 'd', 'status' => 'pending']);
+
+        // The intern's own supervisors see it ...
+        Sanctum::actingAs($this->supA);
+        $this->assertContains($log->id, collect($this->getJson('/api/supervisor/activities')->assertOk()->json('activities'))->pluck('id')->all());
+
+        // ... a supervisor of another company, even in the same school, sees nothing and changes nothing.
+        Sanctum::actingAs($this->stranger);
+        $this->assertSame([], $this->getJson('/api/supervisor/activities')->assertOk()->json('activities'));
+        $this->getJson('/api/supervisor/activities?intern_id=' . $this->dep->intern_id)->assertOk()->assertJsonCount(0, 'activities');
+        $this->postJson('/api/supervisor/activities/approve', ['all_pending' => true]); // nothing of theirs to approve
+        $this->assertSame('pending', $log->fresh()->status);
+    }
+
     public function test_tasks_are_shared_and_can_be_created_and_rated_by_either(): void
     {
         Sanctum::actingAs($this->supA);

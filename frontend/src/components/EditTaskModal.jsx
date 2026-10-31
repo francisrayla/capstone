@@ -33,6 +33,7 @@ export default function EditTaskModal({ task, apiBase, onClose, onSaved }) {
     description: task.description ?? "",
     priority: task.priority ?? "medium",
     due_date: task.due_date_raw ?? "",
+    due_time: task.due_time_raw ?? "",
     leader_id: currentLeaderOk ? String(task.leader_id) : "",
   });
   const [saving, setSaving] = useState(false);
@@ -61,7 +62,7 @@ export default function EditTaskModal({ task, apiBase, onClose, onSaved }) {
       const res = await apiFetch(`${apiBase}/tasks/${task.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...rest, due_date: form.due_date || null, ...(task.is_group ? { leader_id: Number(leader_id) } : {}) }),
+        body: JSON.stringify({ ...rest, due_date: form.due_date || null, due_time: form.due_date && form.due_time ? form.due_time : null, ...(task.is_group ? { leader_id: Number(leader_id) } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
@@ -94,8 +95,8 @@ export default function EditTaskModal({ task, apiBase, onClose, onSaved }) {
         <FormField label="Title">
           <Input {...inputProps("title")} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
         </FormField>
-        <FormField label="Description">
-          <Textarea {...inputProps("longText")} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={3} />
+        <FormField label="Instructions" hint="Up to 5,000 characters.">
+          <Textarea {...inputProps("instructions")} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={5} />
         </FormField>
         {task.is_group && (
           <FormField
@@ -126,8 +127,11 @@ export default function EditTaskModal({ task, apiBase, onClose, onSaved }) {
           >
             <div className="flex items-stretch gap-2">
               <Input type="date" min={minDue} value={form.due_date} aria-invalid={!!dueProblem} onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))} />
-              <Btn className="shrink-0" onClick={() => setForm((f) => ({ ...f, due_date: "" }))} disabled={!form.due_date}>Clear date</Btn>
+              <Btn className="shrink-0" onClick={() => setForm((f) => ({ ...f, due_date: "", due_time: "" }))} disabled={!form.due_date}>Clear date</Btn>
             </div>
+          </FormField>
+          <FormField label="Due time (optional)" hint="Philippine time. Needs a due date.">
+            <Input type="time" value={form.due_time} disabled={!form.due_date} onChange={(e) => setForm((f) => ({ ...f, due_time: e.target.value }))} />
           </FormField>
         </div>
         {error && <Banner tone="red">{error}</Banner>}

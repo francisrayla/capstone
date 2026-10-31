@@ -55,6 +55,27 @@ class DeanMonitoringController extends Controller
     public const EVALUATION_WINDOW_DAYS = InternMonitoringService::EVALUATION_WINDOW_DAYS;
     public const SUBSCRIPTION_WARN_DAYS = 14;
 
+    /**
+     * Every evaluation the school's supervisors submitted, newest first, read-only. Searchable by intern name and
+     * paged like the coordinator's list. Always scoped to the dean's own school.
+     */
+    public function evaluations(Request $request): JsonResponse
+    {
+        $schoolId = $request->user()->school_id;
+
+        $query = Evaluation::with(['deployment.intern', 'evaluator', 'scores.criterion'])
+            ->whereHas('deployment', fn ($q) => $q->where('school_id', $schoolId))
+            ->orderByDesc('evaluation_date')->orderByDesc('id');
+        Paging::internNameLike($query, $request->query('search'));
+
+        $page = $query->paginate(Paging::perPage($request, 15, 50));
+
+        return response()->json([
+            'evaluations' => collect($page->items())->map(fn (Evaluation $e) => $e->listPayload()),
+            ...Paging::meta($page),
+        ]);
+    }
+
     private function schoolOf(Request $request): School
     {
         return School::findOrFail($request->user()->school_id);

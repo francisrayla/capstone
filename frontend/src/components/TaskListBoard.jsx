@@ -37,7 +37,7 @@ function CardBody({ task, subLabel }) {
         <Pill tone={PRIORITY_TONES[task.priority] ?? "slate"} size="sm" className="capitalize">{task.priority}</Pill>
       </div>
       {subLabel && <p className="text-sm text-slate-500">{subLabel}</p>}
-      <DueDateBadge dueDateRaw={task.due_date_raw} status={task.status} />
+      <DueDateBadge dueDateRaw={task.due_date_raw} dueTime={task.due_time} status={task.status} />
       {isAwaitingRating(task) && (
         <span className="inline-flex w-fit"><Pill tone="blue" size="sm">Awaiting supervisor rating</Pill></span>
       )}

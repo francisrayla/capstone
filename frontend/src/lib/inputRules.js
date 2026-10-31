@@ -57,6 +57,7 @@ export const INPUT_RULES = {
   note: { maxLength: 500 },
   comment: { maxLength: 1000 },
   longText: { maxLength: 2000 },
+  instructions: { maxLength: 5000 },
   message: { maxLength: 2000 },
   search: { maxLength: 100 },
   settingValue: { maxLength: 255 },

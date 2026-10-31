@@ -33,6 +33,7 @@ class Attendance extends Model
         'edited_by',
         'edited_at',
         'clock_in_odd_hours',
+        'late_minutes',
         'red_flag',
         'red_flag_checked_by',
         'red_flag_checked_at',
@@ -81,6 +82,11 @@ class Attendance extends Model
         // red_flag is the one column the lists filter and sort on, so it is derived here, never set by hand.
         static::saving(function (self $a) {
             $a->red_flag = $a->clock_in_odd_hours || count($a->redLocationFlags()) > 0;
+
+            // Late is worked out from the company's working hours when the first punch of the day is saved or corrected.
+            if ($a->clock_in && ($a->isDirty('clock_in') || !$a->exists) && in_array($a->session ?: self::FULL, [self::FULL, self::AM], true)) {
+                $a->late_minutes = $a->deployment?->company?->lateMinutesFor($a->clock_in);
+            }
         });
     }
 
@@ -93,6 +99,24 @@ class Attendance extends Model
         }
 
         return $local->hour >= self::ODD_HOURS_FROM || $local->hour < self::ODD_HOURS_BEFORE;
+    }
+
+    /** "12 min" or "1 h 5 min". */
+    public static function minutesText(int $minutes): string
+    {
+        return $minutes >= 60 ? intdiv($minutes, 60) . ' h' . ($minutes % 60 ? ' ' . ($minutes % 60) . ' min' : '') : "{$minutes} min";
+    }
+
+    /** Fields every screen shares for the Late pill. */
+    public function latePayload(): array
+    {
+        $late = $this->late_minutes !== null && $this->late_minutes > 0;
+
+        return [
+            'late' => $late,
+            'late_minutes' => $late ? (int) $this->late_minutes : null,
+            'late_label' => $late ? 'Late by ' . self::minutesText((int) $this->late_minutes) : null,
+        ];
     }
 
     /** The red location flags on either punch (location_tampering, impossible_travel). */
@@ -154,6 +178,7 @@ class Attendance extends Model
     public function redFlagPayload(): array
     {
         return [
+            ...$this->latePayload(),
             'red_flag' => (bool) $this->red_flag,
             'red_flag_text' => $this->redFlagText(),
             'outside_area_label' => $this->outsideAreaLabel(),

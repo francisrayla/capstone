@@ -9,7 +9,8 @@
  */
 import Link from "next/link";
 import LegalPage, { Bullets } from "@/components/LegalPage";
-import { getSupportEmail } from "@/lib/legal";
+import { getLegal } from "@/lib/legal";
+import { sectionsFromText } from "@/components/legalText";
 
 export const metadata = {
   title: "Privacy Notice | Internova",
@@ -17,7 +18,22 @@ export const metadata = {
 };
 
 export default async function PrivacyPage() {
-  const support = await getSupportEmail();
+  const legal = await getLegal();
+  const support = legal.support_email;
+  // The Super Admin can write their own text (Settings, Terms and Privacy); until then the text below is shown.
+  const custom = legal.documents?.privacy;
+  if (custom?.content) {
+    return (
+      <LegalPage
+        kind="privacy"
+        title="Privacy Notice"
+        sentence="What we collect, why, who sees it and what you can do about it."
+        sections={sectionsFromText(custom.content)}
+        version={custom.version}
+        updatedLabel={custom.updated_label}
+      />
+    );
+  }
 
   const sections = [
     {

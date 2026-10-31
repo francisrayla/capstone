@@ -123,11 +123,45 @@ class DeanInsightsTest extends TestCase
         $this->assertSame(22, S::countWeekdays(Carbon::parse('2026-09-07'), Carbon::parse('2026-10-06')));
 
         $d = $this->deployment();
-        $d->update(['start_date' => '2026-09-07', 'end_date' => '2026-10-30', 'required_hours' => 400]);
+        $d->update(['start_date' => '2026-09-07', 'required_hours' => 400]);
+        $d->forceFill(['end_date' => '2026-10-30'])->saveQuietly(); // the system computes it on save; this test needs this exact one
         Sanctum::actingAs($this->dean());
         $row = $this->getJson('/api/dean/interns')->json('interns.0');
         // 22 of 40 working days gone = 55% (calendar days would say 57%).
         $this->assertSame(55, $row['elapsed_pct']);
+    }
+
+    // ------------------------------------------------------------ evaluations (read-only)
+
+    public function test_the_dean_reads_the_schools_completed_evaluations_and_cannot_change_them(): void
+    {
+        $d = $this->deployment();
+        $supervisor = User::where('email', 'supervisor@internova.test')->firstOrFail();
+        $mine = \App\Models\Evaluation::create(['deployment_id' => $d->id, 'evaluator_id' => $supervisor->id, 'evaluation_date' => '2026-10-05', 'overall_score' => 91, 'remarks' => 'Very good', 'status' => 'submitted']);
+
+        [$school, $otherDean] = $this->otherSchool();
+        $company = \App\Models\Company::create(['school_id' => $school->id, 'company_code' => 'CMP-X', 'company_name' => 'Other Co', 'status' => 'active']);
+        $stranger = User::create(['name' => 'Far Intern', 'email' => 'far@internova.test', 'password' => bcrypt('x'), 'role_id' => $d->intern->role_id, 'school_id' => $school->id, 'first_name' => 'Far', 'last_name' => 'Intern', 'status' => 'active']);
+        $farDep = InternshipDeployment::create(['school_id' => $school->id, 'intern_id' => $stranger->id, 'company_id' => $company->id, 'start_date' => '2026-08-01', 'required_hours' => 100, 'status' => 'active']);
+        \App\Models\Evaluation::create(['deployment_id' => $farDep->id, 'evaluator_id' => $supervisor->id, 'evaluation_date' => '2026-10-06', 'overall_score' => 50, 'remarks' => 'Other school', 'status' => 'submitted']);
+
+        Sanctum::actingAs($this->dean());
+        $res = $this->getJson('/api/dean/evaluations')->assertOk();
+        $this->assertSame([$mine->id], collect($res->json('evaluations'))->pluck('id')->all());
+        $this->assertSame('Oct 05, 2026', $res->json('evaluations.0.evaluation_date'));
+        $this->getJson('/api/dean/evaluations?search=' . urlencode($d->intern->first_name))->assertOk()->assertJsonCount(1, 'evaluations');
+        $this->getJson('/api/dean/evaluations?search=zzzz')->assertOk()->assertJsonCount(0, 'evaluations');
+
+        // Read only: the Dean has no route to create or edit one.
+        $this->postJson('/api/dean/evaluations', ['deployment_id' => $d->id, 'overall_score' => 10])->assertStatus(405);
+        $this->patchJson("/api/dean/evaluations/{$mine->id}", ['overall_score' => 10])->assertStatus(404);
+        $this->assertSame('91.00', (string) $mine->fresh()->overall_score);
+
+        // Another school's Dean sees only their own, and a supervisor cannot use the Dean's list at all.
+        Sanctum::actingAs($otherDean);
+        $this->assertSame([$farDep->id], collect($this->getJson('/api/dean/evaluations')->assertOk()->json('evaluations'))->pluck('deployment_id')->all());
+        Sanctum::actingAs($supervisor);
+        $this->getJson('/api/dean/evaluations')->assertForbidden();
     }
 
     // ------------------------------------------------------------ projection

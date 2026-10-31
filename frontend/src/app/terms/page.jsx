@@ -9,7 +9,8 @@
  */
 import Link from "next/link";
 import LegalPage, { Bullets } from "@/components/LegalPage";
-import { getSupportEmail } from "@/lib/legal";
+import { getLegal } from "@/lib/legal";
+import { sectionsFromText } from "@/components/legalText";
 
 export const metadata = {
   title: "Terms and Conditions | Internova",
@@ -17,7 +18,22 @@ export const metadata = {
 };
 
 export default async function TermsPage() {
-  const support = await getSupportEmail();
+  const legal = await getLegal();
+  const support = legal.support_email;
+  // The Super Admin can write their own text (Settings, Terms and Privacy); until then the text below is shown.
+  const custom = legal.documents?.terms;
+  if (custom?.content) {
+    return (
+      <LegalPage
+        kind="terms"
+        title="Terms and Conditions"
+        sentence="The rules for using Internova, in plain English."
+        sections={sectionsFromText(custom.content)}
+        version={custom.version}
+        updatedLabel={custom.updated_label}
+      />
+    );
+  }
 
   const sections = [
     {

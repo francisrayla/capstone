@@ -13,6 +13,8 @@ use App\Http\Controllers\Api\InternMonitoringController;
 use App\Http\Controllers\Api\NarrativeReportController;
 use App\Http\Controllers\Api\InvitationController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PushController;
+use App\Http\Controllers\Api\SuperadminLegalController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\EmailVerificationController;
@@ -36,8 +38,10 @@ Route::get('/health', function () {
 // The email is the Super Admin's `support_email` system setting.
 Route::get('/legal', function () {
     return response()->json([
-        'terms_version' => config('internova.terms_version'),
+        'terms_version' => \App\Models\LegalDocument::currentVersion(),
         'support_email' => \App\Models\Setting::value('support_email', 'support@internova.ai'),
+        // The Super Admin's own text for each page (null = the page shows the text that ships with the app).
+        'documents' => collect(\App\Models\LegalDocument::SLUGS)->mapWithKeys(fn ($slug) => [$slug => \App\Models\LegalDocument::where('slug', $slug)->first()?->present()])->all(),
     ]);
 });
 
@@ -67,6 +71,9 @@ Route::prefix('superadmin')->middleware(['auth:sanctum', 'role:super_admin'])->g
     Route::patch('/support-messages/{id}', [SuperadminFullController::class, 'supportMessageUpdateStatus']);
     Route::get('/activity-logs', [SuperadminFullController::class, 'activityLogs']);
     Route::get('/activity-logs/schools', [SuperadminFullController::class, 'activityLogSchools']);
+    Route::get('/legal', [SuperadminLegalController::class, 'index']);
+    Route::put('/legal/{slug}', [SuperadminLegalController::class, 'update']);
+    Route::delete('/legal/{slug}', [SuperadminLegalController::class, 'reset']);
     Route::get('/system-settings', [SuperadminFullController::class, 'systemSettings']);
     Route::patch('/system-settings/{key}', [SuperadminFullController::class, 'updateSystemSetting']);
     Route::get('/plan-change-requests', [SuperadminFullController::class, 'planChangeRequests']);
@@ -112,6 +119,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/notifications/seen', [NotificationController::class, 'markSeen']);
     // Live to-do list of the signed-in user (role/school/id come from the token, never from the request).
     Route::get('/notifications/attention', [NotificationController::class, 'attention']);
+
+    // Push alerts for the device in use (the keys live on the server; see WebPush).
+    Route::get('/push', [PushController::class, 'show']);
+    Route::post('/push/subscribe', [PushController::class, 'subscribe']);
+    Route::delete('/push/subscribe', [PushController::class, 'unsubscribe']);
 
     // Chat belongs to a school, so it is closed with it (suspended / expired) like the role groups below.
     Route::middleware('school.active')->group(function () {
@@ -275,6 +287,7 @@ Route::prefix('dean')->middleware(['auth:sanctum', 'role:dean', 'school.active']
     Route::patch('/preferences', [DeanController::class, 'updatePreferences']);
     Route::patch('/head-title', [DeanController::class, 'updateHeadTitle']);
     Route::get('/interns', [DeanMonitoringController::class, 'interns']);
+    Route::get('/evaluations', [DeanMonitoringController::class, 'evaluations']);
     Route::get('/interns/{deploymentId}', [DeanMonitoringController::class, 'internDetail']);
     Route::get('/interns/{deploymentId}/narrative-report', [DeanMonitoringController::class, 'narrativeReport']);
     Route::get('/interns/{deploymentId}/narrative-report/docx', [DeanMonitoringController::class, 'narrativeDocx']);
@@ -337,6 +350,8 @@ Route::prefix('supervisor')->middleware(['auth:sanctum', 'role:supervisor', 'sch
     Route::get('/tasks/{id}', [SupervisorMonitoringController::class, 'taskShow']);
     Route::patch('/tasks/{id}', [SupervisorMonitoringController::class, 'updateTask']);
     Route::post('/tasks/{id}/evaluate', [SupervisorMonitoringController::class, 'evaluateTask']);
+    Route::post('/tasks/{id}/attachments', [SupervisorMonitoringController::class, 'storeTaskAttachments']);
+    Route::delete('/task-attachments/{id}', [SupervisorMonitoringController::class, 'destroyTaskAttachment']);
     Route::post('/tasks/{taskId}/subtasks', [SupervisorMonitoringController::class, 'storeSubtask']);
     Route::delete('/subtasks/{id}', [SupervisorMonitoringController::class, 'destroySubtask']);
     Route::post('/tasks/{taskId}/comments', [SupervisorMonitoringController::class, 'storeTaskComment']);

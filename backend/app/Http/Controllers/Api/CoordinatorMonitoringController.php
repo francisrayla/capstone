@@ -563,6 +563,7 @@ class CoordinatorMonitoringController extends Controller
             'status' => $t->status,
             'due_date' => $t->due_date?->format('M d, Y'),
             'due_date_raw' => $t->due_date?->format('Y-m-d'),
+            ...$t->timingPayload(),
             'created_at' => $t->created_at->local()->format('M d, Y'),
             'completed_at' => $t->completed_at?->local()?->format('M d, Y'),
             // Done but not graded yet: stays in the Active list until the supervisor rates it.
@@ -614,6 +615,7 @@ class CoordinatorMonitoringController extends Controller
             'assigned_by_name' => $t->assignedBy?->name,
             'comments' => $t->comments->map(fn (TaskComment $c) => $this->mapComment($c)),
             'proofs' => $t->proofs->map(fn (TaskProof $p) => $this->mapProof($p)),
+            'attachments' => $t->attachmentsPayload(),
             'subtasks' => $t->subtasks->map(fn (Subtask $s) => [
                 'id' => $s->id,
                 'title' => $s->title,
@@ -1608,7 +1610,6 @@ class CoordinatorMonitoringController extends Controller
             'year_level' => ['nullable', 'string', Rule::in(self::IMPORT_YEAR_LEVELS)],
             'company_id' => 'required|integer',
             'start_date' => InternshipDeployment::startDateRules(),
-            'end_date' => 'nullable|date|after_or_equal:start_date',
         ], InternshipDeployment::startDateMessages());
 
         // Only a course the school offers; its required hours come from the school's setting, never a free input.
@@ -1659,7 +1660,6 @@ class CoordinatorMonitoringController extends Controller
                 'company_id' => $data['company_id'],
                 'coordinator_id' => $request->user()->id,
                 'start_date' => $data['start_date'],
-                'end_date' => $data['end_date'] ?? null,
                 'required_hours' => $requiredHours,
                 'status' => 'active',
             ]);

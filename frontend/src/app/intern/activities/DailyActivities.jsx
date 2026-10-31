@@ -29,6 +29,46 @@ function todayISO() {
 
 const emptyForm = () => ({ activity_date: todayISO(), title: "", description: "" });
 
+// One-line prompts that help an intern start writing. Tapping one fills the title or starts the narrative.
+const TITLE_IDEAS = [
+  "Attended the team meeting",
+  "Prepared a report for my supervisor",
+  "Learned a new tool at work",
+  "Helped a coworker with a task",
+  "Tested and fixed a problem",
+  "Updated the files and records",
+  "Finished a task assigned to me",
+  "Trained on the company process",
+];
+const NARRATIVE_STARTERS = [
+  "Today I worked on ",
+  "I learned that ",
+  "A challenge I ran into was ",
+  "I solved it by ",
+  "I helped my team by ",
+  "Tomorrow I will ",
+];
+
+function IdeaChips({ label, items, onPick }) {
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-xs font-semibold text-slate-500">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((text) => (
+          <button
+            key={text}
+            type="button"
+            onClick={() => onPick(text)}
+            className="rounded-full border border-[var(--ui-line)] bg-[var(--ui-soft)] px-3 py-1 text-xs font-medium text-slate-700 hover:border-[var(--ui-accent)] hover:text-blue-700 max-sm:min-h-[36px]"
+          >
+            {text.trim()}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function DailyActivities() {
   const { user } = useCurrentUser();
   const aiEnabled = hasPlanFeature(user, PLAN_FEATURES.AI_FEATURES);
@@ -310,6 +350,7 @@ export default function DailyActivities() {
                 autoFocus
               />
             </FormField>
+            <IdeaChips label="Need an idea? Tap one to start your title:" items={TITLE_IDEAS} onPick={(text) => setForm((f) => ({ ...f, title: text }))} />
             <div className="grid gap-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="act-narrative" className="k-label">Narrative / reflection (optional)</label>
@@ -328,6 +369,14 @@ export default function DailyActivities() {
                 }}
                 rows={5}
                 placeholder="Describe what you did, what you learned, or any challenges you ran into…"
+              />
+              <IdeaChips
+                label="Tap a line to start a sentence:"
+                items={NARRATIVE_STARTERS}
+                onPick={(text) => {
+                  setForm((f) => ({ ...f, description: f.description ? `${f.description.trimEnd()}\n${text}` : text }));
+                  setPolished(null);
+                }}
               />
               {aiEnabled && (
                 <span className="k-hint">

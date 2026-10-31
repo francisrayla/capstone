@@ -37,7 +37,7 @@ function TaskRow({ task }) {
             {task.assignees.map((a) => a.name).join(", ")} · Assigned {task.created_at}
             {task.subtask_total > 0 ? ` · ${task.subtask_done}/${task.subtask_total} subtasks done` : ""}
           </span>
-          <span className="mt-1 block"><DueDateBadge dueDateRaw={task.due_date_raw} status={task.status} /></span>
+          <span className="mt-1 block"><DueDateBadge dueDateRaw={task.due_date_raw} dueTime={task.due_time} status={task.status} /></span>
         </>
       }
       side={

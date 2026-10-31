@@ -9,7 +9,13 @@ const HUBS = {
   superadmin: {
     intro: "Platform-wide settings and your own account.",
     groups: [
-      { heading: "Platform", items: [{ href: "/superadmin/settings/system", icon: "settings", title: "System", description: "System name, support email and maintenance mode." }] },
+      {
+        heading: "Platform",
+        items: [
+          { href: "/superadmin/settings/system", icon: "settings", title: "System", description: "System name, support email and maintenance mode." },
+          { href: "/superadmin/settings/legal", icon: "inquiries", title: "Terms and Privacy", description: "Write the Terms and Conditions and the Privacy Notice people agree to." },
+        ],
+      },
       { heading: "Personal", items: [ACCOUNT("superadmin")] },
     ],
   },

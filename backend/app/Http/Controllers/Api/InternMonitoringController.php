@@ -194,6 +194,7 @@ class InternMonitoringController extends Controller
             'status' => $t->status,
             'due_date' => $t->due_date?->format('M d, Y'),
             'due_date_raw' => $t->due_date?->format('Y-m-d'),
+            ...$t->timingPayload(),
             'created_at' => $t->created_at->local()->format('M d, Y'),
             'completed_at' => $t->completed_at?->local()?->format('M d, Y'),
             // Done but not graded yet: stays in the Active list until the supervisor rates it.
@@ -228,6 +229,7 @@ class InternMonitoringController extends Controller
             'assigned_by_name' => $task->assignedBy?->name,
             'comments' => $task->comments->map(fn (TaskComment $c) => $this->mapComment($c)),
             'proofs' => $task->proofs->map(fn (TaskProof $p) => $this->mapProof($p)),
+            'attachments' => $task->attachmentsPayload(),
             'subtasks' => $task->subtasks->map(fn (Subtask $s) => [
                 'id' => $s->id,
                 'title' => $s->title,
@@ -279,18 +281,9 @@ class InternMonitoringController extends Controller
      */
     private function storeProofFiles(Request $request, ?int $taskId, ?int $subtaskId, int $uploaderId): void
     {
-        $folder = $taskId ? "task-proofs/task-{$taskId}" : "task-proofs/subtask-{$subtaskId}";
         foreach ($request->file('proofs', []) as $file) {
-            $path = $file->store($folder, 'public');
-            TaskProof::create([
-                'task_id' => $taskId,
-                'subtask_id' => $subtaskId,
-                'uploaded_by' => $uploaderId,
-                'file_path' => $path,
-                'file_name' => $file->getClientOriginalName(),
-                'mime_type' => $file->getMimeType(),
-                'size' => $file->getSize(),
-            ]);
+            // A picture is saved under the task's title plus six random characters; other files keep their name.
+            \App\Support\TaskFiles::store($file, \App\Support\TaskFiles::KIND_PROOF, $taskId, $subtaskId, $uploaderId);
         }
     }
 
@@ -567,6 +560,7 @@ class InternMonitoringController extends Controller
             'hours' => ($a->clock_in && $a->clock_out) ? round(max(0, Carbon::parse($a->clock_in)->diffInMinutes(Carbon::parse($a->clock_out))) / 60, 1) : null,
             'auto_clocked_out' => (bool) $a->auto_clocked_out,
             'edited' => $a->edited_at !== null,
+            ...$a->latePayload(),
             'status' => $a->status,
         ];
     }
@@ -628,6 +622,9 @@ class InternMonitoringController extends Controller
             'day_ends_at' => $dayEndsAt,
             // Why clocking in is closed (not started yet, finished, inactive), or null when it is open.
             'clock_block' => $deployment->attendanceBlock(LocalTime::today()),
+            // The company's working hours (late tracking) and when the internship is expected to end.
+            'schedule' => $deployment->company?->schedulePayload(),
+            'internship' => ['end_label' => $deployment->end_date?->format('F j, Y')],
         ]);
     }
 

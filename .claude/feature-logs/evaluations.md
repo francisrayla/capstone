@@ -1,6 +1,6 @@
 # Evaluations (formal OJT evaluation, criteria, manual evaluation)
-last_commit: e79c6eb
-updated: 2026-10-10
+last_commit: e79c6eb + uncommitted
+updated: 2026-10-29
 
 ## Map (where the code lives)
 - backend/routes/api.php — coordinator (criteria GET/POST/PATCH {id}/DELETE {id} = updateEvaluationCriterion/destroyEvaluationCriterion in CoordinatorMonitoringController, evaluations GET only: coordinators cannot create or edit evaluations), supervisor (criteria GET, evaluations GET/POST, evaluations/manual POST, PATCH evaluations/{id}), intern (evaluations GET).
@@ -14,6 +14,7 @@ updated: 2026-10-10
 - DB: evaluation_criteria (school_id, category, name, max_score, weight, status), evaluations (deployment_id, evaluator_id, evaluation_type, evaluation_date, overall_score, remarks, category_comments, status), evaluation_scores (evaluation_id, criteria_id, score, remarks). Schema sql lacks category/category_comments; see migrations 2026_08_14_1207*. Column derived_from_task_ratings was added then dropped.
 
 - Supervisor evaluations (formal/manual/list) use visibleToSupervisor; evaluator_id still records who evaluated. (see coordinator-monitoring log for the shared rule)
+- 2026-10-29: new-evaluation picker lists only the interns who can be evaluated now (others stay in UnavailableInterns with the reason); the date field is labelled 'Evaluation date'; Dean read-only list GET /api/dean/evaluations (DeanMonitoringController::evaluations, Evaluation::listPayload) + frontend app/dean/evaluations/DeanEvaluations.jsx + Dean nav 'Evaluations'. Test: DeanInsightsTest::test_the_dean_reads_the_schools_completed_evaluations_and_cannot_change_them.
 
 ## How it works
 Each school is seeded with the default rubric; coordinator can add criteria. Rules: (1) an evaluation can only be CREATED once the intern's deployment isFinished() (completed, or approved hours >= required_hours, same rule that closes attendance); (2) one evaluation per deployment: a second create is refused with code already_evaluated (UI offers Edit); (3) the supervisor (any supervisor of the company) can EDIT any evaluation at any time (no hours/count rule on edit, so old rows stay fixable); coordinators and interns are read-only. Create = Evaluation + EvaluationScores, overall weighted by criterion weight; scores above max_score are refused. Technical Ability suggestions come from task-rating average; they are suggestions only, any value 0..max is accepted (create and edit). There is ONE evaluation per intern, no Prelim/Midterm/Final: evaluation_type is not written, not validated (an old client sending it is ignored) and not exposed; formal vs manual = has scores or not. Old rows keep their raw value in the DB only. Old data with 2+ evaluations per intern stays readable; the OFFICIAL one (score on dashboards, narrative report) is the latest by evaluation_date then id (the most recent assessment wins; the old term name plays no part). No automatic deletion.
@@ -23,8 +24,8 @@ Each school is seeded with the default rubric; coordinator can add criteria. Rul
 - UI script (scratchpad evalrules_ui.mjs, throwaway DB 3308): list/new/edit at 390px + desktop, DB checks, report PDF. Restore the DB from a dump afterwards.
 
 ## History (newest first, keep only the last 5)
+- 2026-10-29 + uncommitted - Smart picker, 'Evaluation date' label, Dean read-only Evaluations page - result: Dean test passes
 - 2026-10-10 8c21eaf + uncommitted — QA supervisor pass: evaluation_date cannot be in the future (create formal/manual + edit, message 'cannot be in the future'; a future date would have become the official one), duplicate criteria_id in scores refused (would double-count weight). Tests in EvaluationRulesTest (+1) — result: pass
 - 2026-10-10 8c21eaf + uncommitted — coordinator QA: criteria can now be edited (PATCH coordinator/evaluation-criteria/{id}: wording always, points only while no evaluation_scores use it) and removed (DELETE = status inactive, scores never cascade-deleted); UI Edit/Remove on each pill in coordinator/evaluations/EvaluationMonitoring.jsx (EditCriterionSheet + ConfirmDialog) — result: CoordinatorQaTest 6/6; UI not driven (frontend down at that point)
 - 2026-10-10 8c21eaf + uncommitted — removed Prelim/Midterm/Final everywhere: migration makes evaluation_type nullable (reversible, tested up/down), controllers/services stop writing/returning it, UI labels now "Evaluation"/"Internship evaluation", list type pill+filter removed, landing/plan copy fixed — result: backend 292/292, eslint clean on edited files; no screenshots taken
 - 2026-10-08 05a9835 + uncommitted — hours-before-evaluation rule, one evaluation per intern, edit (formal + manual) with edited_at/edited_by + notification evaluation_updated, official = latest, type picker removed, picker shows blocked interns — result: pass (backend 193/193, headless UI 390px+desktop, build ok)
-- 2026-10-06 5a24cfb + uncommitted — evaluations split into list + /new page, friendlier sizing, criteria-total note; no backend change — result: pass (backend 80/80, webpack build ok, lint clean in supervisor/evaluations)

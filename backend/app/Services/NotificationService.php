@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\NotificationCreated;
+use App\Jobs\SendPushNotification;
 use App\Models\Notification;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -51,6 +52,15 @@ class NotificationService
                 'notification_id' => $notification->id,
                 'error' => $e->getMessage(),
             ]);
+        }
+
+        // A phone or browser that is not open still gets an alert, when push is set up (queued; a failure never matters here).
+        if ($important && WebPush::enabled()) {
+            try {
+                SendPushNotification::dispatch($notification->id);
+            } catch (Throwable $e) {
+                Log::warning('Could not queue the push alert.', ['notification_id' => $notification->id, 'error' => $e->getMessage()]);
+            }
         }
 
         return $notification;

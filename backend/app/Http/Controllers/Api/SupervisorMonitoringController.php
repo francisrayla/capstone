@@ -18,6 +18,7 @@ use App\Models\TaskAssignee;
 use App\Models\TaskComment;
 use App\Models\TaskEvaluation;
 use App\Models\TaskProof;
+use App\Support\TaskFiles;
 use App\Models\User;
 use App\Services\ActivityLogService;
 use App\Services\AttendanceSessions;
@@ -175,6 +176,7 @@ class SupervisorMonitoringController extends Controller
             'status' => $t->status,
             'due_date' => $t->due_date?->format('M d, Y'),
             'due_date_raw' => $t->due_date?->format('Y-m-d'),
+            ...$t->timingPayload(),
             'created_at' => $t->created_at->local()->format('M d, Y'),
             'completed_at' => $t->completed_at?->local()?->format('M d, Y'),
             // Done but not graded yet: stays in the Active list until this supervisor rates it.
@@ -236,6 +238,32 @@ class SupervisorMonitoringController extends Controller
         return null;
     }
 
+    /** Files a supervisor can attach to a task, at most this many at a time. */
+    private const MAX_ATTACHMENTS = 5;
+    private const ATTACHMENT_RULE = 'file|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx,ppt,pptx|max:15360';
+    private const ATTACHMENT_MESSAGES = [
+        'attachments.max' => 'You can attach up to 5 files at a time.',
+        'attachments.*.mimes' => 'Attach JPG, PNG, PDF, Word, Excel or PowerPoint files only.',
+        'attachments.*.max' => 'Each attached file can be at most 15 MB.',
+        'attachments.*.uploaded' => 'A file could not be uploaded. It may be larger than 15 MB. Please try a smaller file.',
+    ];
+
+    /** A deadline time needs a date, and a time earlier today than now is already over (Manila time). */
+    private function dueTimeProblem(?string $date, ?string $time): ?string
+    {
+        if ($time === null || $time === '') {
+            return null;
+        }
+        if (empty($date)) {
+            return 'Choose the due date too, or clear the due time.';
+        }
+        if (Carbon::parse($date)->format('Y-m-d') === LocalTime::today() && $time <= LocalTime::now()->format('H:i')) {
+            return 'That time has already passed today. Choose a later time or another date.';
+        }
+
+        return null;
+    }
+
     public function storeTask(Request $request): JsonResponse
     {
         $supervisorId = $request->user()->id;
@@ -248,11 +276,17 @@ class SupervisorMonitoringController extends Controller
             'deployment_ids' => 'required|array|min:1',
             'deployment_ids.*' => 'integer',
             'title' => 'required|string|max:150',
-            'description' => 'nullable|string|max:2000',
+            'description' => 'nullable|string|max:5000',
             'priority' => 'required|string|in:low,medium,high',
             'due_date' => 'nullable|date|after_or_equal:' . LocalTime::today(),
+            'due_time' => 'nullable|date_format:H:i',
             'leader_id' => 'nullable|integer',
-        ], self::DUE_DATE_MESSAGES);
+            'attachments' => 'nullable|array|max:' . self::MAX_ATTACHMENTS,
+            'attachments.*' => self::ATTACHMENT_RULE,
+        ], self::DUE_DATE_MESSAGES + self::ATTACHMENT_MESSAGES);
+        if ($problem = $this->dueTimeProblem($data['due_date'] ?? null, $data['due_time'] ?? null)) {
+            return response()->json(['success' => false, 'message' => $problem, 'errors' => ['due_time' => [$problem]]], 422);
+        }
 
         // Only deployments actually supervised by this supervisor can be
         // assigned — this also silently drops any id that doesn't belong to
@@ -309,6 +343,7 @@ class SupervisorMonitoringController extends Controller
             'priority' => $data['priority'],
             'status' => 'pending',
             'due_date' => $data['due_date'] ?? null,
+            'due_time' => !empty($data['due_date']) ? ($data['due_time'] ?? null) : null,
         ]);
 
         foreach ($deployments as $deployment) {
@@ -316,6 +351,10 @@ class SupervisorMonitoringController extends Controller
                 'deployment_id' => $deployment->id,
                 'user_id' => $deployment->intern_id,
             ]);
+        }
+
+        foreach ($request->file('attachments', []) as $file) {
+            TaskFiles::store($file, TaskFiles::KIND_ATTACHMENT, $task->id, null, $supervisorId, $task->title);
         }
 
         ActivityLogService::record(
@@ -348,14 +387,22 @@ class SupervisorMonitoringController extends Controller
 
         $data = $request->validate([
             'title' => 'required|string|max:150',
-            'description' => 'nullable|string|max:2000',
+            'description' => 'nullable|string|max:5000',
             'priority' => 'required|string|in:low,medium,high',
             'due_date' => 'nullable|date',
+            'due_time' => 'nullable|date_format:H:i',
             'leader_id' => 'nullable|integer',
         ]);
-        // A missing due_date key keeps the stored date; an explicit null/empty clears it. Same for the description.
+        // A missing due_date key keeps the stored date; an explicit null/empty clears it. Same for the description and the time.
         if (!$request->has('due_date')) {
             $data['due_date'] = $task->due_date?->format('Y-m-d');
+        }
+        if (!$request->has('due_time')) {
+            $data['due_time'] = $task->due_time ? substr($task->due_time, 0, 5) : null;
+        }
+        // A cleared date has no time of day.
+        if (empty($data['due_date'])) {
+            $data['due_time'] = null;
         }
         if (!$request->has('description')) {
             $data['description'] = $task->description;
@@ -377,6 +424,12 @@ class SupervisorMonitoringController extends Controller
         if ($problem = $this->dueDateEditProblem($task, $data['due_date'] ?? null)) {
             return response()->json(['success' => false, 'message' => $problem, 'errors' => ['due_date' => [$problem]]], 422);
         }
+        // The time is only checked when the date or the time changed, so an overdue task can still be edited.
+        $timeChanged = ($data['due_time'] ?? null) !== ($task->due_time ? substr($task->due_time, 0, 5) : null)
+            || (!empty($data['due_date']) && Carbon::parse($data['due_date'])->format('Y-m-d') !== $task->due_date?->format('Y-m-d'));
+        if ($timeChanged && ($problem = $this->dueTimeProblem($data['due_date'] ?? null, $data['due_time'] ?? null))) {
+            return response()->json(['success' => false, 'message' => $problem, 'errors' => ['due_time' => [$problem]]], 422);
+        }
         $data['description'] = isset($data['description']) && trim($data['description']) !== '' ? $data['description'] : null;
         $data['title'] = trim($data['title']);
 
@@ -385,6 +438,7 @@ class SupervisorMonitoringController extends Controller
             'description' => $task->description,
             'priority' => $task->priority,
             'due_date' => $task->due_date?->format('Y-m-d'),
+            'due_time' => $task->due_time ? substr($task->due_time, 0, 5) : null,
             'leader_id' => $task->leader_id,
         ];
         $after = [
@@ -392,6 +446,7 @@ class SupervisorMonitoringController extends Controller
             'description' => $data['description'],
             'priority' => $data['priority'],
             'due_date' => !empty($data['due_date']) ? Carbon::parse($data['due_date'])->format('Y-m-d') : null,
+            'due_time' => $data['due_time'] ?? null,
             'leader_id' => $leaderId,
         ];
         $changed = array_keys(array_filter($after, fn ($v, $k) => $v !== $before[$k], ARRAY_FILTER_USE_BOTH));
@@ -401,7 +456,7 @@ class SupervisorMonitoringController extends Controller
 
         $task->update($after);
 
-        $labels = ['title' => 'title', 'description' => 'description', 'priority' => 'priority', 'due_date' => 'due date', 'leader_id' => 'task leader'];
+        $labels = ['title' => 'title', 'description' => 'description', 'priority' => 'priority', 'due_date' => 'due date', 'due_time' => 'due time', 'leader_id' => 'task leader'];
         $changedText = implode(', ', array_map(fn ($k) => $labels[$k], $changed));
         $dueCleared = in_array('due_date', $changed, true) && $after['due_date'] === null;
         $notifyText = $dueCleared
@@ -435,6 +490,53 @@ class SupervisorMonitoringController extends Controller
         }
 
         return response()->json(['success' => true, 'message' => 'Task updated.', 'changed' => $changed]);
+    }
+
+    /** Attach more files to a task that is not rated yet. The interns on it are told. */
+    public function storeTaskAttachments(Request $request, int $id): JsonResponse
+    {
+        $task = $this->taskForSupervisor($id, $request->user());
+        if (!$task) {
+            return response()->json(['success' => false, 'message' => 'Task not found.'], 404);
+        }
+        if ($task->isRated()) {
+            return response()->json(['success' => false, 'message' => 'This task has already been rated, so files can no longer be attached.'], 422);
+        }
+        $request->validate([
+            'attachments' => 'required|array|min:1|max:' . self::MAX_ATTACHMENTS,
+            'attachments.*' => self::ATTACHMENT_RULE,
+        ], self::ATTACHMENT_MESSAGES + ['attachments.required' => 'Choose at least one file to attach.']);
+        if ($task->attachments()->count() + count($request->file('attachments', [])) > 20) {
+            return response()->json(['success' => false, 'message' => 'A task can have at most 20 attached files.'], 422);
+        }
+
+        foreach ($request->file('attachments', []) as $file) {
+            TaskFiles::store($file, TaskFiles::KIND_ATTACHMENT, $task->id, null, $request->user()->id, $task->title);
+        }
+
+        $schoolId = $request->user()->school_id;
+        foreach ($task->assignees()->pluck('user_id')->unique() as $internId) {
+            NotificationService::toUser('intern', $internId, $schoolId, 'task_updated', 'Your task was updated', "\"{$task->title}\": the supervisor attached a file.", "/intern/tasks/{$task->id}");
+        }
+
+        return response()->json(['success' => true, 'message' => 'File attached.', 'attachments' => $task->attachmentsPayload()]);
+    }
+
+    public function destroyTaskAttachment(Request $request, int $id): JsonResponse
+    {
+        $file = TaskProof::where('kind', TaskFiles::KIND_ATTACHMENT)->find($id);
+        $task = $file ? $this->taskForSupervisor((int) $file->task_id, $request->user()) : null;
+        if (!$file || !$task) {
+            return response()->json(['success' => false, 'message' => 'File not found.'], 404);
+        }
+        if ($task->isRated()) {
+            return response()->json(['success' => false, 'message' => 'This task has already been rated, so its files can no longer be changed.'], 422);
+        }
+
+        Storage::disk('public')->delete($file->file_path);
+        $file->delete();
+
+        return response()->json(['success' => true, 'message' => 'File removed.', 'attachments' => $task->attachmentsPayload()]);
     }
 
     public function taskShow(Request $request, int $id): JsonResponse
@@ -511,6 +613,7 @@ class SupervisorMonitoringController extends Controller
             ...$this->mapTaskRow($t),
             'comments' => $t->comments->map(fn (TaskComment $c) => $this->mapComment($c)),
             'proofs' => $t->proofs->map(fn (TaskProof $p) => $this->mapProof($p)),
+            'attachments' => $t->attachmentsPayload(),
             'subtasks' => $t->subtasks->map(fn (Subtask $s) => [
                 'id' => $s->id,
                 'title' => $s->title,
@@ -771,31 +874,82 @@ class SupervisorMonitoringController extends Controller
             'success' => true,
             'company' => ['id' => $company->id, 'name' => $company->company_name],
             'attendance_mode' => AttendanceSessions::modeFor($company),
+            'schedule' => $company->schedulePayload(),
         ]);
     }
 
     public function updateAttendanceSettings(Request $request): JsonResponse
     {
-        $data = $request->validate(['attendance_mode' => 'required|in:single,split']);
+        $data = $request->validate([
+            'attendance_mode' => 'sometimes|in:single,split',
+            // The working hours: both or neither (clearing them turns late tracking off).
+            'work_start' => 'nullable|date_format:H:i|required_with:work_end',
+            'work_end' => 'nullable|date_format:H:i|required_with:work_start|after:work_start',
+            'late_grace_minutes' => 'nullable|integer|min:0|max:120',
+        ], [
+            'work_start.date_format' => 'Enter the start time like 08:00.',
+            'work_end.date_format' => 'Enter the end time like 17:00.',
+            'work_end.after' => 'The end time must be after the start time.',
+            'work_start.required_with' => 'Set the start time too.',
+            'work_end.required_with' => 'Set the end time too.',
+            'late_grace_minutes.max' => 'The grace period can be at most 120 minutes.',
+        ]);
         $company = $this->companyFor($request->user());
         if (!$company) {
             return response()->json(['success' => false, 'message' => 'Supervisor profile not found.'], 404);
         }
 
-        $changed = AttendanceSessions::modeFor($company) !== $data['attendance_mode'];
-        $company->update(['attendance_mode' => $data['attendance_mode']]);
+        $modeBefore = AttendanceSessions::modeFor($company);
+        $scheduleBefore = $company->schedulePayload();
+        $update = [];
+        if (isset($data['attendance_mode'])) {
+            $update['attendance_mode'] = $data['attendance_mode'];
+        }
+        if ($request->hasAny(['work_start', 'work_end'])) {
+            $update['work_start'] = $data['work_start'] ?? null;
+            $update['work_end'] = $data['work_end'] ?? null;
+        }
+        if (array_key_exists('late_grace_minutes', $data) && $data['late_grace_minutes'] !== null) {
+            $update['late_grace_minutes'] = (int) $data['late_grace_minutes'];
+        }
+        $company->update($update);
+        $company->refresh();
 
-        if ($changed) {
-            $text = $data['attendance_mode'] === AttendanceSessions::SPLIT
-                ? 'Attendance now has four entries a day: morning time in and out, and afternoon time in and out.'
-                : 'Attendance now has one time in and one time out a day.';
+        $changed = $modeBefore !== AttendanceSessions::modeFor($company);
+        $scheduleChanged = $scheduleBefore !== $company->schedulePayload();
+
+        if ($scheduleChanged) {
+            // The day got shorter or longer, so the expected end dates of the interns still working move with it.
+            InternshipDeployment::with('company')->where('company_id', $company->id)->where('status', 'active')
+                ->whereNotNull('start_date')->where('required_hours', '>', 0)
+                ->each(function (InternshipDeployment $d) {
+                    if (!$d->isFinished()) {
+                        $d->forceFill(['end_date' => $d->computeEndDate()])->saveQuietly();
+                    }
+                });
+        }
+
+        if ($changed || $scheduleChanged) {
+            $parts = [];
+            if ($changed) {
+                $parts[] = $company->attendance_mode === AttendanceSessions::SPLIT
+                    ? 'Attendance now has four entries a day: morning time in and out, and afternoon time in and out.'
+                    : 'Attendance now has one time in and one time out a day.';
+            }
+            if ($scheduleChanged) {
+                $schedule = $company->schedulePayload();
+                $parts[] = $company->hasSchedule()
+                    ? "Working hours are now {$schedule['work_start_label']} to {$schedule['work_end_label']}; a time in more than {$company->late_grace_minutes} minutes after the start is marked late."
+                    : 'The company no longer has set working hours, so late is not tracked.';
+            }
+            $text = implode(' ', $parts);
             // Queued: every notification is also broadcast live, and a company with many interns
             // should not make the supervisor wait for each one.
             \App\Jobs\NotifyInternsAttendanceFormatChanged::dispatch($company->id, $text);
             ActivityLogService::record(
                 module: 'Attendance',
-                action: 'Changed attendance format',
-                description: "{$company->company_name} now records attendance as " . ($data['attendance_mode'] === AttendanceSessions::SPLIT ? 'morning and afternoon' : 'one time in and out') . '.',
+                action: $scheduleChanged ? 'Changed attendance schedule' : 'Changed attendance format',
+                description: "{$company->company_name}: {$text}",
                 schoolId: $company->school_id,
                 request: $request
             );
@@ -803,8 +957,9 @@ class SupervisorMonitoringController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Attendance format saved.',
-            'attendance_mode' => AttendanceSessions::modeFor($company->fresh()),
+            'message' => 'Attendance settings saved.',
+            'attendance_mode' => AttendanceSessions::modeFor($company),
+            'schedule' => $company->schedulePayload(),
         ]);
     }
 

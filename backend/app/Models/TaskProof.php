@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class TaskProof extends Model
 {
-    protected $fillable = ['task_id', 'subtask_id', 'uploaded_by', 'file_path', 'file_name', 'mime_type', 'size'];
+    protected $fillable = ['task_id', 'subtask_id', 'uploaded_by', 'kind', 'file_path', 'file_name', 'mime_type', 'size'];
 
     public function task()
     {

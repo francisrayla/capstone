@@ -5,7 +5,8 @@ import { apiFetch } from "@/lib/apiFetch";
 import { fetchSupervisorData } from "@/lib/supervisorApi";
 import NavIcon from "@/components/NavIcon";
 import { Banner } from "@/components/ui";
-import { Btn, Page, PageHeader } from "@/components/dash/page";
+import { Btn, FormField, Input, Page, PageHeader } from "@/components/dash/page";
+import { cleanNumber } from "@/lib/inputRules";
 
 const OPTIONS = [
   {
@@ -24,10 +25,20 @@ const OPTIONS = [
   },
 ];
 
+function hoursOf(schedule) {
+  return {
+    work_start: schedule?.work_start ?? "",
+    work_end: schedule?.work_end ?? "",
+    late_grace_minutes: String(schedule?.late_grace_minutes ?? 10),
+  };
+}
+
 export default function AttendanceSettings() {
   const [company, setCompany] = useState(null);
   const [saved, setSaved] = useState(null); // what the server has
   const [choice, setChoice] = useState(null); // what is selected on screen
+  const [hours, setHours] = useState({ work_start: "", work_end: "", late_grace_minutes: "10" }); // the working hours on screen
+  const [savedHours, setSavedHours] = useState(null); // the working hours the server has
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -39,6 +50,9 @@ export default function AttendanceSettings() {
         setCompany(r.company);
         setSaved(r.attendance_mode);
         setChoice(r.attendance_mode);
+        const h = hoursOf(r.schedule);
+        setHours(h);
+        setSavedHours(h);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -52,12 +66,20 @@ export default function AttendanceSettings() {
       const res = await apiFetch("/api/supervisor/attendance-settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ attendance_mode: choice }),
+        body: JSON.stringify({
+          attendance_mode: choice,
+          work_start: hours.work_start || null,
+          work_end: hours.work_end || null,
+          late_grace_minutes: hours.late_grace_minutes === "" ? null : Number(hours.late_grace_minutes),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.message || "Could not save the setting. Please try again.");
       setSaved(data.attendance_mode);
-      setNotice("Saved. The interns of your company were told about the new format.");
+      const h = hoursOf(data.schedule);
+      setHours(h);
+      setSavedHours(h);
+      setNotice("Saved. The interns of your company were told about the change.");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -65,7 +87,10 @@ export default function AttendanceSettings() {
     }
   }
 
-  const changed = choice !== saved;
+  const hoursChanged = savedHours && JSON.stringify(hours) !== JSON.stringify(savedHours);
+  const hoursIncomplete = !!hours.work_start !== !!hours.work_end;
+  const hoursBackwards = !!hours.work_start && !!hours.work_end && hours.work_end <= hours.work_start;
+  const changed = (choice !== saved || hoursChanged) && !hoursIncomplete && !hoursBackwards;
 
   return (
     <Page>
@@ -118,6 +143,34 @@ export default function AttendanceSettings() {
               );
             })}
           </div>
+
+          <section className="dash-card space-y-4" aria-labelledby="work-hours-title">
+            <div>
+              <h2 id="work-hours-title" className="text-base font-semibold text-slate-900">Working hours and late</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Set the hours of {company?.name ?? "your company"}. A time in later than the start time plus the grace period is marked <strong className="font-semibold">Late</strong> for you, the coordinator and the Dean.
+                The same hours are used to work out each intern&apos;s expected end date. Leave both times empty if you do not want late tracking.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <FormField label="Start time">
+                <Input type="time" value={hours.work_start} onChange={(e) => setHours((h) => ({ ...h, work_start: e.target.value }))} />
+              </FormField>
+              <FormField label="End time">
+                <Input type="time" value={hours.work_end} onChange={(e) => setHours((h) => ({ ...h, work_end: e.target.value }))} />
+              </FormField>
+              <FormField label="Grace period (minutes)" hint="Minutes after the start before a time in counts as late.">
+                <Input type="text" inputMode="numeric" autoComplete="off" value={hours.late_grace_minutes} onChange={(e) => setHours((h) => ({ ...h, late_grace_minutes: cleanNumber(e.target.value, { maxDigits: 3 }) }))} />
+              </FormField>
+            </div>
+            {hoursIncomplete && <p className="k-note is-warn" role="alert">Set both the start time and the end time.</p>}
+            {hoursBackwards && <p className="k-note is-warn" role="alert">The end time must be after the start time.</p>}
+            {(hours.work_start || hours.work_end) && (
+              <button type="button" className="text-sm font-semibold text-blue-700 hover:underline" onClick={() => setHours((h) => ({ ...h, work_start: "", work_end: "" }))}>
+                Clear the working hours
+              </button>
+            )}
+          </section>
 
           <div className="dash-note">
             This applies to every intern of {company?.name ?? "your company"} and to all of its supervisors. A day that already started keeps the format it began

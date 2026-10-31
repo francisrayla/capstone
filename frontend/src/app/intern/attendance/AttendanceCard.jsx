@@ -61,6 +61,11 @@ export default function AttendanceCard({ record }) {
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           <OfflineEntryBadge record={record} />
+          {record.late && (
+            <span title="Your time in was later than the company's start time plus its grace period">
+              <Pill tone="amber" size="sm">{record.late_label}</Pill>
+            </span>
+          )}
           {record.edited && (
             <span title="Your supervisor corrected the time because you did not time out">
               <Pill tone="blue" size="sm">Time corrected</Pill>

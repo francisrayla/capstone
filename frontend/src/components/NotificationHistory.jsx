@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/apiFetch";
 import { useAttention } from "@/lib/useAttention";
 import AttentionQueue from "@/components/AttentionQueue";
+import PushToggle from "@/components/PushToggle";
 import Pagination from "@/components/Pagination";
 import { Btn, DataList, EmptyState, Page, PageHeader, Section, SkeletonList } from "@/components/dash/page";
 
@@ -73,6 +74,8 @@ export default function NotificationHistory({ audienceRole, schoolId, userId, ti
       <PageHeader title={title} sentence={`${total} notification${total === 1 ? "" : "s"} in all.`}>
         {hasUnread && <Btn onClick={handleMarkAllRead}>Mark all read</Btn>}
       </PageHeader>
+
+      <PushToggle />
 
       <AttentionQueue
         title="Needs your attention"

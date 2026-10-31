@@ -10,7 +10,7 @@ import { TERMS_VERSION, TERMS_UPDATED_LABEL } from "@/lib/legal";
  * "Last updated / version" line, a jump list and one card per topic. No login
  * needed. `sections` = [{ id, title, content }].
  */
-export default function LegalPage({ kind, title, sentence, sections }) {
+export default function LegalPage({ kind, title, sentence, sections, version = TERMS_VERSION, updatedLabel = TERMS_UPDATED_LABEL }) {
   const other = kind === "terms" ? { href: "/privacy", label: "Privacy Notice", Icon: ShieldCheck } : { href: "/terms", label: "Terms and Conditions", Icon: FileText };
   return (
     <main className="min-h-screen bg-slate-50 pb-16">
@@ -26,7 +26,7 @@ export default function LegalPage({ kind, title, sentence, sections }) {
           <PageHeader
             title={title}
             sentence={sentence}
-            meta={`Last updated ${TERMS_UPDATED_LABEL} · Version ${TERMS_VERSION}`}
+            meta={`Last updated ${updatedLabel} · Version ${version}`}
           />
 
           <nav aria-label="On this page" className="dash-card" style={{ padding: "14px 16px" }}>

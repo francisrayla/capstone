@@ -120,7 +120,8 @@ function InternPicker({ interns, selected, onChange }) {
 function AssignTaskModal({ interns, onClose, onSaved }) {
   const [selected, setSelected] = useState([]);
   const [leaderId, setLeaderId] = useState("");
-  const [form, setForm] = useState({ title: "", description: "", priority: "medium", due_date: "" });
+  const [form, setForm] = useState({ title: "", description: "", priority: "medium", due_date: "", due_time: "" });
+  const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -154,14 +155,23 @@ function AssignTaskModal({ interns, onClose, onSaved }) {
       setError("Choose a task leader. With more than one intern, the leader submits the task once the subtasks are done.");
       return;
     }
+    if (form.due_time && !form.due_date) {
+      setError("Choose the due date too, or clear the due time.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
-      const res = await apiFetch("/api/supervisor/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, deployment_ids: selected, leader_id: leaderId || null }),
-      });
+      const body = new FormData();
+      body.append("title", form.title);
+      body.append("description", form.description);
+      body.append("priority", form.priority);
+      if (form.due_date) body.append("due_date", form.due_date);
+      if (form.due_date && form.due_time) body.append("due_time", form.due_time);
+      selected.forEach((id) => body.append("deployment_ids[]", id));
+      if (leaderId) body.append("leader_id", leaderId);
+      files.forEach((file) => body.append("attachments[]", file));
+      const res = await apiFetch("/api/supervisor/tasks", { method: "POST", body });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error((data.errors ? Object.values(data.errors).flat()[0] : null) || data.message || "Could not assign task.");
       onSaved();
@@ -208,8 +218,18 @@ function AssignTaskModal({ interns, onClose, onSaved }) {
         <FormField label="Title">
           <Input {...inputProps("title")} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Prepare weekly report" />
         </FormField>
-        <FormField label="Description">
-          <Textarea {...inputProps("longText")} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={3} />
+        <FormField label="Instructions" hint="Tell the intern exactly what to do, how, and what to hand in. Up to 5,000 characters.">
+          <Textarea {...inputProps("instructions")} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={5} />
+        </FormField>
+        <FormField label="Attach files (optional)" hint="Up to 5 files of 15 MB each: pictures, PDF, Word, Excel or PowerPoint.">
+          <input
+            type="file"
+            multiple
+            accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
+            onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))}
+          />
+          {files.length > 0 && <p className="mt-1 text-xs text-slate-500">{files.map((f) => f.name).join(", ")}</p>}
         </FormField>
         <div className="grid grid-cols-1 items-start gap-3 min-[420px]:grid-cols-2">
           <FormField label="Priority">
@@ -220,7 +240,10 @@ function AssignTaskModal({ interns, onClose, onSaved }) {
             </Select>
           </FormField>
           <FormField label="Due date" error={dueProblem} hint={!dueProblem ? "Today or later." : undefined}>
-            <Input type="date" min={today} value={form.due_date} aria-invalid={!!dueProblem} onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))} />
+            <Input type="date" min={today} value={form.due_date} aria-invalid={!!dueProblem} onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value, due_time: e.target.value ? f.due_time : "" }))} />
+          </FormField>
+          <FormField label="Due time (optional)" hint="Philippine time. Needs a due date.">
+            <Input type="time" value={form.due_time} disabled={!form.due_date} onChange={(e) => setForm((f) => ({ ...f, due_time: e.target.value }))} />
           </FormField>
         </div>
         {error && <Banner tone="red">{error}</Banner>}
@@ -247,7 +270,7 @@ function TaskRow({ task }) {
             {leaderName ? ` · Leader: ${leaderName}` : ""}
             {task.subtask_total > 0 ? ` · ${task.subtask_done}/${task.subtask_total} subtasks done` : ""}
           </span>
-          <span className="mt-1.5 block"><DueDateBadge dueDateRaw={task.due_date_raw} status={task.status} /></span>
+          <span className="mt-1.5 block"><DueDateBadge dueDateRaw={task.due_date_raw} dueTime={task.due_time} status={task.status} /></span>
         </span>
         <span className="k-row-side">
           {awaiting ? (

@@ -223,7 +223,7 @@ class SuperadminFullController extends Controller
 
         [$inquiry, $user] = DB::transaction(function () use ($data, $deanRole) {
             $termsAt = now();
-            $termsVersion = config('internova.terms_version');
+            $termsVersion = \App\Models\LegalDocument::currentVersion();
 
             [$firstName, $lastName] = array_pad(explode(' ', trim($data['contact_person']), 2), 2, '');
 

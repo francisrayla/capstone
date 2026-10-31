@@ -838,8 +838,21 @@ export default function Attendance() {
                     : `${view.record.clock_in} to ${view.record.clock_out} ${view.record.hours != null ? `(${view.record.hours}h)` : ""}`}
                 </p>
               </div>
-              <Pill tone={STATUS_TONES[view.record.status] ?? "slate"} className="capitalize">{view.record.status}</Pill>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {view.record.late && <Pill tone="amber">{view.record.late_label}</Pill>}
+                <Pill tone={STATUS_TONES[view.record.status] ?? "slate"} className="capitalize">{view.record.status}</Pill>
+              </div>
             </div>
+          )}
+          {(today?.schedule?.schedule_set || today?.internship?.end_label) && (
+            <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              {today.schedule?.schedule_set && (
+                <>Working hours {today.schedule.work_start_label} to {today.schedule.work_end_label}. A time in after {today.schedule.late_after_label} is marked late.</>
+              )}
+              {today.internship?.end_label && (
+                <>{today.schedule?.schedule_set ? " " : ""}Your internship is expected to end on <span className="font-semibold text-slate-700">{today.internship.end_label}</span>.</>
+              )}
+            </p>
           )}
         </Section>
       )}

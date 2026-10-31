@@ -15,6 +15,48 @@ class InternshipDeployment extends Model
 
     protected $fillable = ['school_id', 'intern_id', 'company_id', 'supervisor_id', 'coordinator_id', 'start_date', 'end_date', 'required_hours', 'status'];
 
+    protected static function booted(): void
+    {
+        // The end date is never typed in: it follows from the start date, the required hours and the company's day.
+        static::saving(function (self $d) {
+            if ($d->start_date && (int) $d->required_hours > 0
+                && ($d->end_date === null || $d->isDirty(['start_date', 'required_hours', 'company_id']))) {
+                $d->end_date = $d->computeEndDate();
+            }
+        });
+    }
+
+    /**
+     * The last working day (Monday to Friday) on which the required hours are rendered, counting from the start date
+     * and the hours in one of the company's days. Holidays are not known, so this is an estimate.
+     */
+    public function computeEndDate(): ?Carbon
+    {
+        if (!$this->start_date || (int) $this->required_hours <= 0) {
+            return null;
+        }
+        $perDay = $this->company?->hoursPerDay() ?? (float) Attendance::WORKDAY_HOURS;
+
+        return self::endDateFor($this->start_date, (int) $this->required_hours, $perDay);
+    }
+
+    public static function endDateFor(\DateTimeInterface|string $start, int $requiredHours, float $hoursPerDay): Carbon
+    {
+        $day = Carbon::parse($start)->startOfDay();
+        while ($day->isWeekend()) {
+            $day->addDay();
+        }
+        $left = max(0, (int) ceil($requiredHours / max(1.0, $hoursPerDay)) - 1);
+        while ($left > 0) {
+            $day->addDay();
+            if (!$day->isWeekend()) {
+                $left--;
+            }
+        }
+
+        return $day;
+    }
+
     /** @return array{0:string,1:string} the earliest and latest allowed start date (Y-m-d) */
     public static function startDateBounds(): array
     {

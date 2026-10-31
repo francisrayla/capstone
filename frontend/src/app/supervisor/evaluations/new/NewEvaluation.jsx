@@ -414,11 +414,12 @@ export default function NewEvaluation() {
                   <p className="k-input !bg-[var(--ui-soft)]">{internName}</p>
                 ) : (
                   <select value={deploymentId} onChange={(e) => { markDirty(); setDeploymentId(e.target.value); }} className={fieldClass}>
-                    {interns.map((i) => <option key={i.deployment_id} value={i.deployment_id} disabled={!i.can_evaluate}>{optionLabel(i)}</option>)}
+                    {/* Only the interns who need an evaluation now; the others are listed below with the reason. */}
+                    {interns.filter((i) => i.can_evaluate).map((i) => <option key={i.deployment_id} value={i.deployment_id}>{optionLabel(i)}</option>)}
                   </select>
                 )}
               </Field>
-              <Field label="Date rated">
+              <Field label="Evaluation date">
                 <input type="date" value={date} onChange={(e) => { markDirty(); setDate(e.target.value); }} className={fieldClass} />
               </Field>
             </div>

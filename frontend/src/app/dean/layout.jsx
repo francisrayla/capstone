@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { label: "Overview", href: "/dean/dashboard", icon: "dashboard" },
   { label: "Coordinator", href: "/dean/coordinator", icon: "coordinator" },
   { label: "Interns", href: "/dean/interns", icon: "interns" },
+  { label: "Evaluations", href: "/dean/evaluations", icon: "evaluations" },
   { label: "Billing", href: "/dean/billing", icon: "billing" },
 ];
 

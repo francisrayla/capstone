@@ -89,7 +89,7 @@ class InvitationController extends Controller
                 'invitation_token'       => null,
                 'invitation_expires_at'  => null,
                 'terms_accepted_at'      => now(),
-                'terms_version'          => config('internova.terms_version'),
+                'terms_version'          => \App\Models\LegalDocument::currentVersion(),
             ]);
 
             if ($isIntern) {

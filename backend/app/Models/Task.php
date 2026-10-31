@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Task extends Model
 {
-    protected $fillable = ['company_id', 'assigned_by', 'leader_id', 'title', 'description', 'priority', 'status', 'due_date', 'completed_at'];
+    protected $fillable = ['company_id', 'assigned_by', 'leader_id', 'title', 'description', 'priority', 'status', 'due_date', 'due_time', 'completed_at'];
 
     protected $casts = [
         'due_date' => 'datetime',
@@ -74,9 +74,48 @@ class Task extends Model
         return $this->hasOne(TaskEvaluation::class);
     }
 
+    /** What the interns uploaded as proof of the work. */
     public function proofs()
     {
-        return $this->hasMany(TaskProof::class)->orderBy('created_at');
+        return $this->hasMany(TaskProof::class)->where('kind', 'proof')->orderBy('created_at');
+    }
+
+    /** Files the supervisor attached to the task when assigning it (instructions, templates, references). */
+    public function attachments()
+    {
+        return $this->hasMany(TaskProof::class)->where('kind', 'attachment')->orderBy('created_at');
+    }
+
+    /** "5:00 PM" for a deadline with a time, else null. due_time is Manila time. */
+    public function dueTimeLabel(): ?string
+    {
+        return $this->due_time ? \Illuminate\Support\Carbon::createFromFormat('H:i:s', strlen($this->due_time) === 5 ? $this->due_time . ':00' : $this->due_time)->format('g:i A') : null;
+    }
+
+    /** The deadline and the assign time as every task screen shows them. */
+    public function timingPayload(): array
+    {
+        $time = $this->dueTimeLabel();
+
+        return [
+            'due_time' => $time,
+            'due_time_raw' => $this->due_time ? substr($this->due_time, 0, 5) : null,
+            'due_at_label' => $this->due_date ? $this->due_date->format('M d, Y') . ($time ? ", {$time}" : '') : null,
+            'assigned_at_label' => $this->created_at?->local()?->format('M d, Y g:i A'),
+        ];
+    }
+
+    /** The supervisor's attachments, ready to list. */
+    public function attachmentsPayload(): array
+    {
+        return $this->attachments()->with('uploader')->get()->map(fn (TaskProof $p) => [
+            'id' => $p->id,
+            'file_name' => $p->file_name,
+            'file_url' => \Illuminate\Support\Facades\Storage::disk('public')->url($p->file_path),
+            'mime_type' => $p->mime_type,
+            'uploaded_by_name' => trim("{$p->uploader?->first_name} {$p->uploader?->last_name}") ?: $p->uploader?->name,
+            'created_at' => $p->created_at->local()->format('M d, Y g:i A'),
+        ])->values()->all();
     }
 
     /** True when at least one subtask is not done yet. A task with no subtasks has nothing unfinished. */

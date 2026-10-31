@@ -341,6 +341,83 @@ const PROOF_EXT_BADGES = {
   pptx: "PPT",
 };
 
+/** The files the supervisor attached to the task. The supervisor can add more or remove one until the task is rated. */
+function AttachmentList({ attachments, onPreview, canManage, apiBase, taskId, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const list = attachments ?? [];
+  if (list.length === 0 && !canManage) return null;
+
+  async function add(e) {
+    const chosen = Array.from(e.target.files ?? []).slice(0, 5);
+    e.target.value = "";
+    if (chosen.length === 0) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      const body = new FormData();
+      chosen.forEach((f) => body.append("attachments[]", f));
+      const res = await apiFetch(`${apiBase}/tasks/${taskId}/attachments`, { method: "POST", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error((data.errors ? Object.values(data.errors).flat()[0] : null) || data.message || "Could not attach the file.");
+      onChanged();
+    } catch (err) {
+      setProblem(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(file) {
+    if (!window.confirm(`Remove ${file.file_name}?`)) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      const res = await apiFetch(`/api/supervisor/task-attachments/${file.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || "Could not remove the file.");
+      onChanged();
+    } catch (err) {
+      setProblem(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-600">Attached files</p>
+        {canManage && (
+          <label className={`inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-200 max-sm:min-h-[44px] ${busy ? "pointer-events-none opacity-60" : ""}`}>
+            <Plus size={14} aria-hidden="true" /> {busy ? "Working…" : "Attach files"}
+            <input type="file" multiple className="sr-only" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={add} />
+          </label>
+        )}
+      </div>
+      {list.length === 0 ? (
+        <p className="text-sm text-slate-500">No files attached yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {list.map((p) => (
+            <span key={p.id} className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--ui-line)] bg-[var(--ui-soft)] pr-1 hover:border-[var(--ui-accent)]">
+              <button type="button" onClick={() => onPreview(p)} title={`${p.file_name} · ${p.created_at}`} className="max-w-[14rem] truncate px-3 py-2 text-sm font-medium text-slate-700 hover:text-blue-700 max-sm:min-h-[44px]">
+                {p.file_name}
+              </button>
+              {canManage && (
+                <button type="button" onClick={() => remove(p)} disabled={busy} aria-label={`Remove ${p.file_name}`} className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600">
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+      {problem && <p className="k-note is-risk mt-2" role="alert">{problem}</p>}
+    </div>
+  );
+}
+
 function ProofGallery({ proofs, onPreview }) {
   if (!proofs || proofs.length === 0) return null;
 
@@ -608,7 +685,11 @@ export default function TaskDetailView({ fetchTask, apiBase, backHref, backLabel
                     {task.leader_problem === "inactive" && <Pill tone="amber" size="sm" className="ml-1.5">Inactive</Pill>}
                   </p>
                 )}
-                <div className="mt-2"><DueDateBadge dueDateRaw={task.due_date_raw} status={task.status} /></div>
+                <p className="mt-1 text-sm text-slate-500">
+                  {task.assigned_at_label ? <>Given on <span className="font-medium text-slate-700">{task.assigned_at_label}</span></> : null}
+                  {task.due_at_label ? <>{task.assigned_at_label ? " · " : ""}Deadline <span className="font-medium text-slate-700">{task.due_at_label}</span></> : null}
+                </p>
+                <div className="mt-2"><DueDateBadge dueDateRaw={task.due_date_raw} dueTime={task.due_time} status={task.status} /></div>
               </div>
               <div className="flex items-center gap-2">
                 <Pill tone={STATUS_TONES[task.status] ?? "slate"} className="shrink-0 whitespace-nowrap capitalize">{STATUS_LABELS[task.status] ?? task.status}</Pill>
@@ -631,7 +712,20 @@ export default function TaskDetailView({ fetchTask, apiBase, backHref, backLabel
                 <Btn sm variant="primary" onClick={() => setEditing(true)} className="max-sm:w-full max-sm:min-h-[44px]">Choose a new task leader</Btn>
               </div>
             )}
-            {task.description &&<p className="mt-4 text-sm text-slate-600">{task.description}</p>}
+            {task.description && (
+              <div className="mt-4">
+                <p className="mb-1 text-sm font-semibold text-slate-600">Instructions</p>
+                <p className="whitespace-pre-line break-words text-sm text-slate-600">{task.description}</p>
+              </div>
+            )}
+            <AttachmentList
+              attachments={task.attachments}
+              onPreview={setPreviewProof}
+              canManage={canEditTask && task.can_edit !== false}
+              apiBase={apiBase}
+              taskId={task.id}
+              onChanged={() => load(true)}
+            />
 
             {task.subtask_total > 0 && task.subtask_done < task.subtask_total && task.status !== "completed" && (
               canManageSubtasks && canChangeStatus ? (

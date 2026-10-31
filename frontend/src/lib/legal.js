@@ -11,17 +11,25 @@ export const TERMS_UPDATED_LABEL = "October 15, 2026";
 // Shown only if the backend cannot be reached when a legal page is rendered.
 export const FALLBACK_SUPPORT_EMAIL = "support@internova.ai";
 
-/** Contact address on the legal pages: the Super Admin's `support_email` system setting (public GET /api/legal). */
-export async function getSupportEmail() {
+/**
+ * What the public GET /api/legal says: the support email (the Super Admin's `support_email` system setting), the
+ * current version, and the Super Admin's own text of each page (null = show the text that ships with the app).
+ */
+export async function getLegal() {
   try {
     const res = await fetch(`${BACKEND_URL}/api/legal`, {
       headers: { Accept: "application/json" },
-      next: { revalidate: 300 },
+      next: { revalidate: 60 },
       signal: AbortSignal.timeout(3000),
     });
     const data = await res.json();
-    return data.support_email || FALLBACK_SUPPORT_EMAIL;
+    return { support_email: data.support_email || FALLBACK_SUPPORT_EMAIL, documents: data.documents ?? {} };
   } catch {
-    return FALLBACK_SUPPORT_EMAIL;
+    return { support_email: FALLBACK_SUPPORT_EMAIL, documents: {} };
   }
+}
+
+/** Contact address on the legal pages. */
+export async function getSupportEmail() {
+  return (await getLegal()).support_email;
 }
