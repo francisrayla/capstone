@@ -230,7 +230,9 @@ class DashboardQueueService
                     $items[] = self::item('report_ready', 'green', 1, 'Your narrative report is ready', 'Every requirement is complete. Open it to print or download.', '/intern/portfolio/report', true);
                 }
             }
-            if ($evaluation) {
+            if (!School::evaluationsVisibleToIntern($d->school_id)) {
+                // Kept for the supervisor: the intern is told nothing about it.
+            } elseif ($evaluation) {
                 $score = $evaluation->overall_score !== null ? ' Score: ' . (float) $evaluation->overall_score . '%.' : '';
                 $items[] = self::item('evaluation', 'green', 1, 'You received your evaluation', trim("Read your supervisor's feedback.{$score}"), '/intern/evaluations', true);
             } else {

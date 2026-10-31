@@ -124,7 +124,7 @@ class NarrativeReportController extends Controller
             return response()->json(['success' => false, 'message' => 'You need a deployment to generate a report.'], 422);
         }
 
-        return response()->json(NarrativeReportService::build($deployment));
+        return response()->json(NarrativeReportService::build($deployment, \App\Models\School::evaluationsVisibleToIntern($request->user()->school_id)));
     }
 
     /** A coordinator opening the report of one of their own school's interns. */
@@ -152,7 +152,7 @@ class NarrativeReportController extends Controller
             return response()->json(['success' => false, 'message' => 'You need a deployment to generate a report.'], 422);
         }
 
-        return $this->docxResponse($deployment);
+        return $this->docxResponse($deployment, \App\Models\School::evaluationsVisibleToIntern($request->user()->school_id));
     }
 
     /** Word (.docx) download for one of the coordinator's own school's interns. */
@@ -169,13 +169,13 @@ class NarrativeReportController extends Controller
         return $this->docxResponse($deployment);
     }
 
-    public function docxResponse(InternshipDeployment $deployment): BinaryFileResponse
+    public function docxResponse(InternshipDeployment $deployment, bool $withEvaluation = true): BinaryFileResponse
     {
         // Many embedded photos: give image resizing and zipping room to work.
         @set_time_limit(180);
         @ini_set('memory_limit', '768M');
 
-        $data = NarrativeReportService::build($deployment);
+        $data = NarrativeReportService::build($deployment, $withEvaluation);
         $path = NarrativeDocxService::build($data);
         $name = 'Narrative_Report_' . (trim(preg_replace('/[^A-Za-z0-9]+/', '_', $data['student']['name'] ?? ''), '_') ?: 'Student') . '.docx';
 

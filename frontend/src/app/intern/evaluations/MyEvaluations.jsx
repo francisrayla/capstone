@@ -15,13 +15,17 @@ const LIVE_TYPES = ["evaluation_submitted", "evaluation_updated"];
  */
 export default function MyEvaluations() {
   const [evaluations, setEvaluations] = useState([]);
+  const [hidden, setHidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   function load() {
     setLoading(true);
     fetchInternData("evaluations")
-      .then((r) => setEvaluations(r.evaluations ?? []))
+      .then((r) => {
+        setEvaluations(r.evaluations ?? []);
+        setHidden(Boolean(r.hidden));
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }
@@ -37,6 +41,8 @@ export default function MyEvaluations() {
 
       {loading ? (
         <SkeletonList rows={2} height="h-40" />
+      ) : hidden ? (
+        <EmptyState icon="evaluations" title="Evaluations are kept by your supervisor" text="Your school keeps evaluations for your supervisor only. Ask your supervisor or coordinator if you want to know how you did." />
       ) : evaluations.length === 0 ? (
         <EmptyState icon="evaluations" title="No evaluations yet" text="Your supervisor has not submitted one. It will show up here once they do." />
       ) : (

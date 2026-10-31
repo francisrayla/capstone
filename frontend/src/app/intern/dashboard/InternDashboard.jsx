@@ -203,10 +203,12 @@ export default function InternDashboard() {
 
           <Card title="Also on your plate">
             <dl className="dash-facts">
-              <div>
-                <dt>Latest evaluation</dt>
-                <dd>{summary.latest_evaluation_score != null ? `${Number(summary.latest_evaluation_score)}%` : "Not yet"}</dd>
-              </div>
+              {!summary.evaluations_hidden && (
+                <div>
+                  <dt>Latest evaluation</dt>
+                  <dd>{summary.latest_evaluation_score != null ? `${Number(summary.latest_evaluation_score)}%` : "Not yet"}</dd>
+                </div>
+              )}
               <div>
                 <dt>Today&apos;s narrative</dt>
                 <dd>

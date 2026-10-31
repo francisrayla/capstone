@@ -101,13 +101,15 @@ export default function MyProfile() {
                 value: summary.has_activity_today ? "Logged today" : "Not logged today",
                 sub: summary.last_activity_date ? `Last entry: ${summary.last_activity_date}` : "No entries yet",
               },
-              {
-                href: "/intern/evaluations",
-                title: "Evaluations",
-                value: `${summary.evaluations_count} received`,
-                sub: summary.latest_evaluation_score != null ? `Latest score: ${summary.latest_evaluation_score}` : "No evaluations yet",
-              },
-            ].map((row) => (
+              summary.evaluations_hidden
+                ? null
+                : {
+                    href: "/intern/evaluations",
+                    title: "Evaluations",
+                    value: `${summary.evaluations_count} received`,
+                    sub: summary.latest_evaluation_score != null ? `Latest score: ${summary.latest_evaluation_score}` : "No evaluations yet",
+                  },
+            ].filter(Boolean).map((row) => (
               <li key={row.href}>
                 <Link href={row.href} className="k-row">
                   <span className="k-row-main">

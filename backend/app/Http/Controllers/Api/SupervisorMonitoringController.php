@@ -1612,15 +1612,18 @@ class SupervisorMonitoringController extends Controller
             request: $request
         );
 
-        NotificationService::toUser(
-            'intern',
-            $deployment->intern_id,
-            $schoolId,
-            'evaluation_submitted',
-            'New evaluation received',
-            "Evaluation — overall score {$overallScore}%.",
-            '/intern/evaluations'
-        );
+        // Private evaluations (coordinator's choice) are not announced to the intern.
+        if (\App\Models\School::evaluationsVisibleToIntern($schoolId)) {
+            NotificationService::toUser(
+                'intern',
+                $deployment->intern_id,
+                $schoolId,
+                'evaluation_submitted',
+                'New evaluation received',
+                "Evaluation — overall score {$overallScore}%.",
+                '/intern/evaluations'
+            );
+        }
 
         return response()->json(['success' => true, 'message' => 'Evaluation submitted.', 'id' => $evaluation->id]);
     }
@@ -1677,15 +1680,18 @@ class SupervisorMonitoringController extends Controller
             request: $request
         );
 
-        NotificationService::toUser(
-            'intern',
-            $deployment->intern_id,
-            $schoolId,
-            'evaluation_submitted',
-            'New evaluation received',
-            "Evaluation received — overall score {$data['overall_score']}%.",
-            '/intern/evaluations'
-        );
+        // Private evaluations (coordinator's choice) are not announced to the intern.
+        if (\App\Models\School::evaluationsVisibleToIntern($schoolId)) {
+            NotificationService::toUser(
+                'intern',
+                $deployment->intern_id,
+                $schoolId,
+                'evaluation_submitted',
+                'New evaluation received',
+                "Evaluation received — overall score {$data['overall_score']}%.",
+                '/intern/evaluations'
+            );
+        }
 
         return response()->json(['success' => true, 'message' => 'Evaluation submitted.', 'id' => $evaluation->id]);
     }
@@ -1783,15 +1789,18 @@ class SupervisorMonitoringController extends Controller
             request: $request
         );
 
-        NotificationService::toUser(
-            'intern',
-            $evaluation->deployment->intern_id,
-            $schoolId,
-            'evaluation_updated',
-            'Your evaluation was updated',
-            "Your supervisor updated your evaluation — overall score {$overallScore}%.",
-            '/intern/evaluations'
-        );
+        // Private evaluations (coordinator's choice) are not announced to the intern.
+        if (\App\Models\School::evaluationsVisibleToIntern($schoolId)) {
+            NotificationService::toUser(
+                'intern',
+                $evaluation->deployment->intern_id,
+                $schoolId,
+                'evaluation_updated',
+                'Your evaluation was updated',
+                "Your supervisor updated your evaluation — overall score {$overallScore}%.",
+                '/intern/evaluations'
+            );
+        }
 
         return response()->json(['success' => true, 'message' => 'Evaluation updated.', 'id' => $evaluation->id]);
     }

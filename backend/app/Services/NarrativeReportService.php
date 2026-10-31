@@ -22,7 +22,7 @@ class NarrativeReportService
 {
     private const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 
-    public static function build(InternshipDeployment $d): array
+    public static function build(InternshipDeployment $d, bool $withEvaluation = true): array
     {
         $d->loadMissing(['intern', 'company.activeSupervisorProfiles.user', 'school']);
         $school = $d->school;
@@ -69,7 +69,7 @@ class NarrativeReportService
 
         $portfolio = Portfolio::with('items')->where('intern_id', $d->intern_id)->first();
         // The intern's one evaluation (the official one if older data holds several).
-        $evaluation = Evaluation::officialQuery($d->id)->with(['evaluator', 'scores.criterion'])->first();
+        $evaluation = $withEvaluation ? Evaluation::officialQuery($d->id)->with(['evaluator', 'scores.criterion'])->first() : null;
 
         $disk = Storage::disk('public');
         $url = fn (?string $path) => $path ? $disk->url($path) : null;

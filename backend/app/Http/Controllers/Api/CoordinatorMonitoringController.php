@@ -75,6 +75,33 @@ class CoordinatorMonitoringController extends Controller
     // to the school's Dean (see DeanController::updateSchoolSettings).
     // ---------------------------------------------------------------
 
+    /** Who may read the evaluations: the supervisor only, or the intern as well. */
+    public function evaluationVisibility(Request $request): JsonResponse
+    {
+        return response()->json([
+            'visible_to_intern' => School::evaluationsVisibleToIntern($request->user()->school_id),
+        ]);
+    }
+
+    public function updateEvaluationVisibility(Request $request): JsonResponse
+    {
+        $data = $request->validate(['visible_to_intern' => ['required', 'boolean']]);
+
+        $school = School::find($request->user()->school_id);
+        if (!$school) {
+            return response()->json(['success' => false, 'message' => 'School not found.'], 404);
+        }
+        $school->update(['evaluations_visible_to_intern' => (bool) $data['visible_to_intern']]);
+
+        return response()->json([
+            'success' => true,
+            'visible_to_intern' => (bool) $school->evaluations_visible_to_intern,
+            'message' => $school->evaluations_visible_to_intern
+                ? 'Interns can now read their own evaluations.'
+                : 'Evaluations are now for the supervisor only. Interns cannot see them.',
+        ]);
+    }
+
     public function schoolSettings(Request $request): JsonResponse
     {
         $school = School::find($request->user()->school_id);

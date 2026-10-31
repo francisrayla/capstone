@@ -227,6 +227,8 @@ Route::prefix('coordinator')->middleware(['auth:sanctum', 'role:coordinator', 's
     Route::patch('/evaluation-criteria/{id}', [CoordinatorMonitoringController::class, 'updateEvaluationCriterion']);
     Route::delete('/evaluation-criteria/{id}', [CoordinatorMonitoringController::class, 'destroyEvaluationCriterion']);
     Route::get('/evaluations', [CoordinatorMonitoringController::class, 'evaluations']);
+    Route::get('/evaluation-visibility', [CoordinatorMonitoringController::class, 'evaluationVisibility']);
+    Route::patch('/evaluation-visibility', [CoordinatorMonitoringController::class, 'updateEvaluationVisibility']);
 
     // A coordinator's direct line to the platform owner (billing, account,
     // bug reports) — deliberately separate from the peer messaging system

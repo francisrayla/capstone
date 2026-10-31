@@ -14,13 +14,29 @@ class School extends Model
         'contact_number',
         'status',
         'is_suspended',
+        'evaluations_visible_to_intern',
         'suspended_at',
     ];
 
     protected $casts = [
         'is_suspended' => 'boolean',
+        'evaluations_visible_to_intern' => 'boolean',
         'suspended_at' => 'datetime',
     ];
+
+    /**
+     * Whether interns of this school may read their own evaluations (the coordinator's choice; yes unless switched
+     * off). Supervisors, the coordinator and the Dean always see them.
+     */
+    public static function evaluationsVisibleToIntern(?int $schoolId): bool
+    {
+        if (!$schoolId) {
+            return true;
+        }
+        $value = static::whereKey($schoolId)->value('evaluations_visible_to_intern');
+
+        return $value === null ? true : (bool) $value;
+    }
 
     protected static function booted(): void
     {

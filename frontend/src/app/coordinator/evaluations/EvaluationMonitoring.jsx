@@ -13,6 +13,74 @@ import { clampOnBlur } from "@/lib/clampNumber";
 import { inputProps, cleanNumber } from "@/lib/inputRules";
 const AUTO_GRADED_CATEGORY = "A. Technical Ability";
 
+/** Who may read the evaluations: the supervisor only, or the intern as well. */
+function VisibilityChoice() {
+  const [visible, setVisible] = useState(null); // null = loading
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetchCoordinatorData("evaluation-visibility")
+      .then((d) => setVisible(Boolean(d.visible_to_intern)))
+      .catch(() => setError("Could not load this setting."));
+  }, []);
+
+  async function choose(next) {
+    if (saving || next === visible) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const res = await apiFetch("/api/coordinator/evaluation-visibility", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visible_to_intern: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || "Could not save.");
+      setVisible(Boolean(data.visible_to_intern));
+      setMessage(data.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const options = [
+    [false, "Supervisor only", "Interns cannot see their evaluation, its score or any alert about it. Supervisors, the coordinator and the Dean can."],
+    [true, "Supervisor and intern", "The intern can read their own evaluation and gets an alert when it is submitted or updated."],
+  ];
+
+  return (
+    <Section title="Who can read the evaluations" help="Applies to every intern of your school, including evaluations already submitted.">
+      {visible === null && !error ? (
+        <p className="k-note">Loading…</p>
+      ) : (
+        <div role="radiogroup" aria-label="Who can read the evaluations" className="grid gap-2 sm:grid-cols-2">
+          {options.map(([value, label, text]) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={visible === value}
+              disabled={saving || visible === null}
+              onClick={() => choose(value)}
+              className={`rounded-lg border p-3 text-left text-sm transition ${visible === value ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-400"}`}
+            >
+              <span className="block font-semibold text-slate-900">{label}</span>
+              <span className="mt-1 block text-slate-600">{text}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {message && <p className="k-note mt-3" role="status">{message}</p>}
+      {error && <p className="k-note is-warn mt-3" role="alert">{error}</p>}
+    </Section>
+  );
+}
+
 function NewCriterionForm({ onSaved }) {
   const [form, setForm] = useState({ name: "", description: "", category: "", max_score: 5, weight: 1 });
   const [saving, setSaving] = useState(false);
@@ -257,6 +325,8 @@ export default function EvaluationMonitoring() {
   return (
     <Page>
       <PageHeader title="Evaluations" sentence="Manage the school scoring rubric — supervisors submit the actual evaluations." />
+
+      <VisibilityChoice />
 
       <Section title={`Evaluation criteria (${criteria.length})`} help="Supervisors score each intern against these.">
         {criteria.length > 0 && (

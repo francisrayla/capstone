@@ -14,6 +14,7 @@ use App\Models\Evaluation;
 use App\Models\EvaluationScore;
 use App\Models\InternProfile;
 use App\Models\InternshipDeployment;
+use App\Models\School;
 use App\Models\Portfolio;
 use App\Models\PortfolioItem;
 use App\Models\Subtask;
@@ -89,7 +90,12 @@ class InternMonitoringController extends Controller
         $profile = InternProfile::where('user_id', $intern->id)->first();
         $summary = DeploymentSummaryService::summarize($deployment, $profile);
 
-        $evaluationsCount = Evaluation::where('deployment_id', $deployment->id)->count();
+        // The coordinator can keep evaluations for the supervisor only.
+        $evaluationsHidden = !School::evaluationsVisibleToIntern($intern->school_id);
+        if ($evaluationsHidden) {
+            $summary['latest_evaluation_score'] = null;
+        }
+        $evaluationsCount = $evaluationsHidden ? 0 : Evaluation::where('deployment_id', $deployment->id)->count();
         $lastActivityDate = DailyActivity::where('deployment_id', $deployment->id)->max('activity_date');
         $hasActivityToday = DailyActivity::where('deployment_id', $deployment->id)
             ->whereDate('activity_date', LocalTime::today())
@@ -99,6 +105,7 @@ class InternMonitoringController extends Controller
             'has_deployment' => true,
             ...$summary,
             'evaluations_count' => $evaluationsCount,
+            'evaluations_hidden' => $evaluationsHidden,
             'last_activity_date' => $lastActivityDate ? Carbon::parse($lastActivityDate)->format('M d, Y') : null,
             'has_activity_today' => $hasActivityToday,
             // Earlier placements (empty when the intern was never reassigned).
@@ -1130,6 +1137,12 @@ class InternMonitoringController extends Controller
     public function evaluations(Request $request): JsonResponse
     {
         $internId = $request->user()->id;
+
+        // Kept for the supervisor only: nothing leaves the server, whatever the screen asks.
+        if (!School::evaluationsVisibleToIntern($request->user()->school_id)) {
+            return response()->json(['evaluations' => [], 'hidden' => true]);
+        }
+
         $deploymentIds = $this->deploymentIdsForIntern($internId);
 
         $evaluations = Evaluation::with(['evaluator', 'scores.criterion'])
@@ -1153,7 +1166,7 @@ class InternMonitoringController extends Controller
                 ]),
             ]);
 
-        return response()->json(['evaluations' => $evaluations]);
+        return response()->json(['evaluations' => $evaluations, 'hidden' => false]);
     }
 
     // ---------------------------------------------------------------
