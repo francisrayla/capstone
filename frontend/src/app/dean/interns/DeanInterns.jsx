@@ -9,6 +9,7 @@ import DownloadDocxButton from "@/components/narrative-report/DownloadDocxButton
 import { GROUPS, GROUP_ORDER } from "@/components/dean/monitoring";
 import { EmptyState, ErrorNote, SkeletonList } from "@/components/dean/ui";
 import Pagination from "@/components/Pagination";
+import { FigureIcon } from "@/components/dash";
 import { Chip, Chips, FilterBar, Page, PageHeader, SearchField, btnClass } from "@/components/dash/page";
 
 const VIEW_KEY = "dean.internsView";
@@ -134,6 +135,7 @@ export default function DeanInterns() {
                 onClick={() => pickFilter(setGroup, on ? "" : key)}
                 className={`dash-fig ${on ? "is-on" : ""}`}
               >
+                <FigureIcon label={g.label} />
                 <span className="dash-fig-label">{g.label}</span>
                 <span className={`dash-fig-value ${STRIP_TONE[g.tone]}`}>{data.summary[key]}</span>
                 <span className="dash-fig-note hidden sm:block">{g.help}</span>

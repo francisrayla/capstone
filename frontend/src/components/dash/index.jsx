@@ -69,13 +69,45 @@ export function Card({ title, help, action, className, children }) {
   );
 }
 
-/** One card of figures split by hairlines. items: [{ label, value, note, href, tone: "warn" | "risk" }] */
+// A picture for a figure, chosen from its label so the dashboards do not each have to name one (item.icon wins).
+const FIGURE_ICONS = [
+  [/intern|student|people|users/i, "interns"],
+  [/hour|average|attendance|clock|time/i, "attendance"],
+  [/complet|finish|done|ready/i, "ok"],
+  [/task/i, "tasks"],
+  [/document|file|report/i, "documents"],
+  [/evaluat|rating|score/i, "evaluations"],
+  [/compan/i, "companies"],
+  [/supervisor/i, "supervisors"],
+  [/flag|risk|late|overdue|attention/i, "alert"],
+  [/review|pending|wait/i, "bell"],
+  [/subscription|revenue|payment|paid|billing|price|plan/i, "billing"],
+  [/at risk/i, "alert"],
+  [/on track/i, "ok"],
+  [/not set up|account/i, "user"],
+  [/token|request|ai/i, "ai"],
+];
+function iconForLabel(label = "") {
+  return FIGURE_ICONS.find(([re]) => re.test(label))?.[1] ?? "dashboard";
+}
+
+/** The little picture on a figure tile. `icon` wins; otherwise it is chosen from the label. tone: warn | risk. */
+export function FigureIcon({ label, icon, tone }) {
+  return (
+    <span className={cx("dash-fig-icon", tone && `is-${tone}`)}>
+      <NavIcon name={icon ?? iconForLabel(label)} size={18} />
+    </span>
+  );
+}
+
+/** A row of figure tiles, each with a picture. items: [{ label, value, note, href, icon?, tone: "warn" | "risk" }] */
 export function StatStrip({ items }) {
   return (
     <div className="dash-strip" style={{ "--cols": items.length }}>
       {items.map((item) => {
         const body = (
           <>
+            <FigureIcon label={item.label} icon={item.icon} tone={item.tone} />
             <span className="dash-fig-label">{item.label}</span>
             <span className="dash-fig-value">{item.value}</span>
             {item.note && <span className={cx("dash-fig-note", item.tone && `is-${item.tone}`)}>{item.note}</span>}

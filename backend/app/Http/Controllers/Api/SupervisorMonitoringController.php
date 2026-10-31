@@ -60,6 +60,14 @@ class SupervisorMonitoringController extends Controller
      * red_flags_unchecked replaces the old "attendance to review" tile: attendance is approved the moment
      * it is punched, so the thing a supervisor really has to look at is a red flag nobody has checked.
      */
+    /** Series for the dashboard charts: approved hours per week for the interns this supervisor oversees. */
+    public function charts(Request $request): JsonResponse
+    {
+        $ids = \App\Models\InternshipDeployment::visibleToSupervisor($request->user())->pluck('id')->all();
+
+        return response()->json(['hours_trend' => \App\Services\ChartDataService::weeklyHours($ids)]);
+    }
+
     public function dashboard(Request $request): JsonResponse
     {
         $user = $request->user();

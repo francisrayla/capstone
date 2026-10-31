@@ -10,6 +10,7 @@ import Icon from "@/components/Icon";
 import Pagination from "@/components/Pagination";
 import ActionMenu from "@/components/ui/ActionMenu";
 import { Banner, EmptyState, ErrorNote, SkeletonList } from "@/components/ui";
+import { FigureIcon } from "@/components/dash";
 import { Btn, Chip, Chips, FilterBar, Page, PageHeader, SearchField, Section, btnClass } from "@/components/dash/page";
 import InternRoster from "@/components/coordinator/InternRoster";
 import useInternActions from "@/components/coordinator/useInternActions";
@@ -166,6 +167,7 @@ export default function InternMonitoring() {
           {TILES.map((t) => {
             const body = (
               <>
+                <FigureIcon label={t.label} />
                 <span className="dash-fig-label">{t.label}</span>
                 <span className={`dash-fig-value ${t.tone}`}>{summary[t.key] ?? 0}</span>
                 <span className="dash-fig-note hidden sm:block">{t.help}</span>

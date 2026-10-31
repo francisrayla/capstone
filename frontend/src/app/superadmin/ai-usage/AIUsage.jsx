@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchSuperadminData } from "@/lib/superadminApi";
+import { FigureIcon } from "@/components/dash";
 import { EmptyState, Page, PageHeader, Pill, Section, SkeletonList, TableWrap } from "@/components/dash/page";
 
 export default function AIUsagePage() {
@@ -61,6 +62,7 @@ export default function AIUsagePage() {
       <div className="dash-strip" style={{ "--cols": figures.length }}>
         {figures.map(([label, value, note]) => (
           <div key={label} className="dash-fig">
+            <FigureIcon label={label} />
             <span className="dash-fig-label">{label}</span>
             <span className="dash-fig-value">{loading ? "—" : value}</span>
             <span className="dash-fig-note">{note}</span>

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardTodo from "@/components/DashboardTodo";
+import HoursTrendCard from "@/components/HoursTrendCard";
+import { DonutChart } from "@/components/Charts";
 import NavIcon from "@/components/NavIcon";
 import { fetchSupervisorData } from "@/lib/supervisorApi";
 import { greeting } from "@/lib/timeAgo";
@@ -94,6 +96,24 @@ export default function SupervisorDashboard() {
       )}
 
       {!error && (loading ? <Skel height={104} /> : <StatStrip items={figures} />)}
+
+      {!error && !loading && (
+        <Cols layout="even">
+          <HoursTrendCard prefix="supervisor" />
+          <Card title="Your interns at a glance" help="Who is working and who finished their hours.">
+            <DonutChart
+              ariaLabel="Interns by status"
+              centerValue={summary?.on_list ?? 0}
+              centerLabel={(summary?.on_list ?? 0) === 1 ? "intern" : "interns"}
+              segments={[
+                { key: "active", label: "Active", value: summary?.active ?? 0, tone: "ok", href: "/supervisor/interns" },
+                { key: "completed", label: "Completed", value: summary?.completed ?? 0, tone: "info", href: "/supervisor/interns" },
+                { key: "other", label: "Other", value: Math.max(0, (summary?.on_list ?? 0) - (summary?.active ?? 0) - (summary?.completed ?? 0)), tone: "muted" },
+              ]}
+            />
+          </Card>
+        </Cols>
+      )}
 
       {!error && <Cols layout="wide-left">
         <Card title="Your interns" help="Hours rendered out of the hours required." action={<TextLink href="/supervisor/interns" arrow>View all</TextLink>}>

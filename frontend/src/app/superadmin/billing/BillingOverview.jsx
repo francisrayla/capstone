@@ -6,6 +6,7 @@ import { getEcho } from "@/lib/echo";
 import { apiFetch } from "@/lib/apiFetch";
 import { clampOnBlur } from "@/lib/clampNumber";
 import { Pause } from "lucide-react";
+import { FigureIcon } from "@/components/dash";
 import { Btn, DataList, DataRow, EmptyState, ErrorNote, FormField, Input, Page, PageHeader, Pill, Section, SheetFrame, SkeletonList, TableWrap, Textarea } from "@/components/dash/page";
 import NavIcon from "@/components/NavIcon";
 import SaToast, { useSaToast } from "../SaToast";
@@ -276,6 +277,7 @@ export default function BillingPage() {
       <div className="dash-strip" style={{ "--cols": figures.length }}>
         {figures.map((f) => (
           <div key={f.label} className="dash-fig">
+            <FigureIcon label={f.label} />
             <span className="dash-fig-label">{f.label}</span>
             <span className="dash-fig-value">{f.value}</span>
           </div>

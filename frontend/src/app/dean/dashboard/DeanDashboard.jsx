@@ -9,6 +9,8 @@ import { GROUPS, GROUP_ORDER } from "@/components/dean/monitoring";
 import { plural } from "@/lib/format";
 import { headAddress, headTitle } from "@/lib/headTitle";
 import DashboardTodo from "@/components/DashboardTodo";
+import HoursTrendCard from "@/components/HoursTrendCard";
+import { DonutChart } from "@/components/Charts";
 import { Card, Col, Cols, DashHeader, DashPage, InitialsAvatar, Notice, ProgressRow, SegmentedBar, Skel, StatusChip, TextLink } from "@/components/dash";
 
 // Same five groups as the Interns page; the bar colours say the same thing as the Pill tones there.
@@ -124,6 +126,23 @@ export default function DeanDashboard() {
               </>
             )}
           </Card>
+
+          {p.interns_total > 0 && (
+            <Cols layout="even">
+              <HoursTrendCard prefix="dean" />
+              <Card title="Evaluations" help="Interns who have been evaluated by their supervisor.">
+                <DonutChart
+                  ariaLabel="Interns evaluated"
+                  centerValue={`${Math.round((p.evaluations_done / p.interns_total) * 100)}%`}
+                  centerLabel="evaluated"
+                  segments={[
+                    { key: "done", label: "Evaluated", value: p.evaluations_done, tone: "ok", href: "/dean/evaluations" },
+                    { key: "waiting", label: "Not yet evaluated", value: Math.max(0, p.interns_total - p.evaluations_done), tone: "warn" },
+                  ]}
+                />
+              </Card>
+            </Cols>
+          )}
 
           <Cols layout="even">
             <Col>

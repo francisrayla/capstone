@@ -14,6 +14,7 @@ import NavIcon from "@/components/NavIcon";
 import { Plus, X } from "lucide-react";
 import { Btn, EmptyState, ErrorNote, FormField, Input, Pill, Section, Select, SheetFrame, SkeletonList, Textarea } from "@/components/dash/page";
 import { isAwaitingRating } from "@/lib/taskState";
+import { RatingSteps, scoreTier } from "@/components/Score";
 import { manilaToday } from "@/lib/dueDateUrgency";
 
 import { inputProps } from "@/lib/inputRules";
@@ -323,7 +324,11 @@ function RatingDisplay({ evaluation }) {
     <div className="dash-card">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-slate-900">Supervisor rating</h2>
-        <span className="k-pill is-ok">{evaluation.rating}/10</span>
+        <span className="text-sm font-semibold text-slate-900">{scoreTier(evaluation.rating, 10).label}</span>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <span className="text-3xl font-semibold leading-none text-slate-900">{evaluation.rating}<span className="text-base font-medium text-slate-500">/10</span></span>
+        <RatingSteps value={Number(evaluation.rating)} max={10} />
       </div>
       {evaluation.comments && <p className="mt-2 text-sm text-slate-700">“{evaluation.comments}”</p>}
       <p className="mt-2 text-xs text-slate-500">Rated {evaluation.evaluated_at}</p>

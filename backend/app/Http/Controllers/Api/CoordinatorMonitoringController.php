@@ -243,6 +243,14 @@ class CoordinatorMonitoringController extends Controller
      * Dashboard data. The tiles come from the SAME rows and summary as the Interns page, so the numbers on the
      * two screens cannot disagree; the queue is the "needs attention" list (DashboardQueueService).
      */
+    /** Series for the dashboard charts: approved hours per week for the whole school. */
+    public function charts(Request $request): JsonResponse
+    {
+        return response()->json([
+            'hours_trend' => \App\Services\ChartDataService::weeklyHours($this->deploymentIdsForSchool($request->user()->school_id)),
+        ]);
+    }
+
     public function dashboard(Request $request): JsonResponse
     {
         $user = $request->user();

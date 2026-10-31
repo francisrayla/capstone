@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardTodo from "@/components/DashboardTodo";
+import { ScoreRing, scoreTier } from "@/components/Score";
 import { useCurrentUser } from "@/lib/UserContext";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useTaskLive } from "@/lib/useTaskLive";
@@ -209,7 +210,16 @@ export default function InternDashboard() {
               {!summary.evaluations_hidden && (
                 <div>
                   <dt>Latest evaluation</dt>
-                  <dd>{summary.latest_evaluation_score != null ? `${Number(summary.latest_evaluation_score)}%` : "Not yet"}</dd>
+                  <dd>
+                    {summary.latest_evaluation_score != null ? (
+                      <span className="inline-flex items-center gap-2">
+                        <ScoreRing value={Number(summary.latest_evaluation_score)} size={40} />
+                        <span className="text-sm font-semibold">{scoreTier(Number(summary.latest_evaluation_score)).label}</span>
+                      </span>
+                    ) : (
+                      "Not yet"
+                    )}
+                  </dd>
                 </div>
               )}
               <div>

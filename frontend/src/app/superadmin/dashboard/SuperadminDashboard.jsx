@@ -6,7 +6,8 @@ import { getEcho } from "@/lib/echo";
 import { greeting } from "@/lib/timeAgo";
 import { plural } from "@/lib/format";
 import DashboardTodo from "@/components/DashboardTodo";
-import { Card, Cols, DashHeader, DashPage, Notice, SegmentedBar, StatusChip, TextLink } from "@/components/dash";
+import { DonutChart } from "@/components/Charts";
+import { Card, Cols, DashHeader, DashPage, Notice, StatusChip, TextLink } from "@/components/dash";
 import RevenuePanel from "./RevenuePanel";
 
 const ACTIVE_INQUIRY_STATUSES = ["new", "contacted", "under_discussion", "approved"];
@@ -129,8 +130,10 @@ export default function DashboardPage() {
         ) : schools.length === 0 ? (
           <p className="dash-empty">No schools yet.</p>
         ) : (
-          <SegmentedBar
-            label="Schools by subscription"
+          <DonutChart
+            ariaLabel="Schools by subscription"
+            centerValue={schools.length}
+            centerLabel={schools.length === 1 ? "school" : "schools"}
             segments={[
               { key: "active", label: "Active", value: activeSchools.length, tone: "ok", href: "/superadmin/billing" },
               { key: "pending", label: "Pending", value: pendingSchools.length, tone: "warn", href: "/superadmin/billing" },

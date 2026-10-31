@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Card, Notice, Skel, StatusChip } from "@/components/dash";
 import { peso } from "@/lib/format";
+import { BarChart } from "@/components/Charts";
 
 const STATUS_TONE = { active: "ok", superseded: undefined, scheduled: "info", expired: "risk", cancelled: undefined };
 
@@ -53,6 +54,16 @@ export default function RevenuePanel({ revenue, loading }) {
           </div>
         </dl>
       </div>
+      {(revenue.monthly ?? []).length > 0 && (
+        <div style={{ marginTop: 18, maxWidth: 680 }}>
+          <p className="dash-note" style={{ marginBottom: 6 }}>Collected per month, last 6 months</p>
+          <BarChart
+            points={revenue.monthly.map((m) => ({ label: m.label, value: m.amount }))}
+            format={peso}
+            ariaLabel="Money collected per month over the last 6 months"
+          />
+        </div>
+      )}
       <p className="dash-note" style={{ marginTop: 14, fontSize: "0.8125rem" }}>
         Total collected counts every confirmed payment. Recurring counts yearly plans as one twelfth per month.
       </p>

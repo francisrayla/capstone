@@ -348,6 +348,14 @@ class DeanMonitoringController extends Controller
     // Overview
     // ---------------------------------------------------------------
 
+    /** Series for the dashboard charts: approved hours per week for the whole school (read-only). */
+    public function charts(Request $request): JsonResponse
+    {
+        $ids = \App\Models\InternshipDeployment::where('school_id', $request->user()->school_id)->pluck('id')->all();
+
+        return response()->json(['hours_trend' => \App\Services\ChartDataService::weeklyHours($ids)]);
+    }
+
     public function overview(Request $request): JsonResponse
     {
         $dean = $request->user();

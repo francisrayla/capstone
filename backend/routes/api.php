@@ -153,6 +153,7 @@ Route::prefix('coordinator')->middleware(['auth:sanctum', 'role:coordinator', 's
     // Day-to-day internship monitoring — always scoped server-side to the
     // authenticated coordinator's own school (see CoordinatorMonitoringController).
     Route::get('/dashboard', [CoordinatorMonitoringController::class, 'dashboard']);
+    Route::get('/charts', [CoordinatorMonitoringController::class, 'charts']);
     Route::get('/interns', [CoordinatorMonitoringController::class, 'interns']);
     Route::get('/interns/{deploymentId}/portfolio', [CoordinatorMonitoringController::class, 'internPortfolio']);
     Route::get('/interns/{deploymentId}/report', [CoordinatorMonitoringController::class, 'internReport']);
@@ -273,6 +274,7 @@ Route::prefix('dean')->middleware(['auth:sanctum', 'role:dean', 'school.active']
 
     // Monitoring (read-only) — see DeanMonitoringController.
     Route::get('/overview', [DeanMonitoringController::class, 'overview']);
+    Route::get('/charts', [DeanMonitoringController::class, 'charts']);
     Route::get('/coordinator/profile', [DeanMonitoringController::class, 'coordinatorProfile']);
     Route::get('/coordinator/activity', [DeanMonitoringController::class, 'coordinatorActivity']);
     Route::get('/coordinator/pending', [DeanMonitoringController::class, 'coordinatorPending']);
@@ -316,6 +318,7 @@ Route::prefix('supervisor')->middleware(['auth:sanctum', 'role:supervisor', 'sch
     // Always scoped server-side to deployments at the supervisor's company (InternshipDeployment::visibleToSupervisor) — never their
     // whole school's roster; both supervisors of a company share their interns.
     Route::get('/dashboard', [SupervisorMonitoringController::class, 'dashboard']);
+    Route::get('/charts', [SupervisorMonitoringController::class, 'charts']);
     Route::get('/interns', [SupervisorMonitoringController::class, 'interns']);
     Route::get('/interns/{deploymentId}/portfolio', [SupervisorMonitoringController::class, 'internPortfolio']);
 

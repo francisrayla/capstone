@@ -52,6 +52,7 @@ class RevenueReportService
             'active_subscriptions'       => $active->count(),
             'this_month_label'           => $now->format('F Y'),
             'last_month_label'           => $now->copy()->subMonthNoOverflow()->format('F Y'),
+            'monthly'                    => ChartDataService::monthlyRevenue(),
             'breakdown'                  => $this->breakdown($paid),
         ];
     }

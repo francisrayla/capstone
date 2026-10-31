@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardTodo from "@/components/DashboardTodo";
+import HoursTrendCard from "@/components/HoursTrendCard";
+import { BarList, DonutChart } from "@/components/Charts";
+import { ScoreRing } from "@/components/Score";
 import { fetchCoordinatorData } from "@/lib/coordinatorApi";
 import { greeting } from "@/lib/timeAgo";
 import { Card, Col, Cols, DashHeader, DashPage, Notice, PersonRow, Skel, StatStrip, TextLink } from "@/components/dash";
@@ -83,6 +86,19 @@ export default function CoordinatorDashboard() {
   // Same list as the Interns page: archived interns and pending accounts are not part of it.
   const rosterInterns = interns.filter((i) => !["inactive", "invitation_pending"].includes(i.display_status));
 
+  // Hours rendered, summed per company (the five biggest), from the same roster the page already has.
+  const hoursByCompany = Object.entries(
+    rosterInterns.reduce((acc, i) => {
+      const key = i.company_name || "No company yet";
+      acc[key] = (acc[key] ?? 0) + Number(i.hours_completed ?? 0);
+      return acc;
+    }, {})
+  )
+    .filter(([, hours]) => hours > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([label, value]) => ({ key: label, label, value }));
+
   const tasksTotal = tasks.reduce((n, c) => n + (c.total ?? 0), 0);
   const tasksDone = tasks.reduce((n, c) => n + (c.completed ?? 0), 0);
   const taskCompletionPct = tasksTotal ? Math.round((tasksDone / tasksTotal) * 100) : 0;
@@ -108,6 +124,30 @@ export default function CoordinatorDashboard() {
       <DashboardTodo />
 
       {!error && (loading ? <Skel height={104} /> : <StatStrip items={figures} />)}
+
+      {!error && !loading && (
+        <Cols layout="even">
+          <HoursTrendCard prefix="coordinator" />
+          <Card title="Your interns at a glance" help="Who is working, who finished, and where the hours come from.">
+            <DonutChart
+              ariaLabel="Interns by status"
+              centerValue={onList}
+              centerLabel={onList === 1 ? "intern" : "interns"}
+              segments={[
+                { key: "active", label: "Active", value: activeCount, tone: "ok", href: "/coordinator/interns" },
+                { key: "completed", label: "Completed", value: completedCount, tone: "info", href: "/coordinator/interns?filter=completed" },
+                { key: "other", label: "Other", value: Math.max(0, onList - activeCount - completedCount), tone: "muted" },
+              ]}
+            />
+            {hoursByCompany.length > 0 && (
+              <div className="mt-5 border-t border-slate-200 pt-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Hours rendered by company</p>
+                <BarList rows={hoursByCompany} format={(v) => `${Math.round(v)} h`} />
+              </div>
+            )}
+          </Card>
+        </Cols>
+      )}
 
       {!error && <Cols layout="wide-left">
         <Card title="Intern progress" help="Hours rendered out of the hours required." action={<TextLink href="/coordinator/interns" arrow>View all</TextLink>}>
@@ -170,7 +210,7 @@ export default function CoordinatorDashboard() {
                         <span className="dash-row-title">{e.intern_name}</span>
                         <span className="dash-row-sub">Evaluation · {e.evaluation_date}</span>
                       </span>
-                      {e.overall_score != null && <span className="dash-row-pct">{Number(e.overall_score)}%</span>}
+                      {e.overall_score != null && <ScoreRing value={Number(e.overall_score)} size={44} />}
                     </div>
                   </li>
                 ))}
