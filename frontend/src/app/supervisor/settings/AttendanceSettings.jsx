@@ -149,7 +149,8 @@ export default function AttendanceSettings() {
               <h2 id="work-hours-title" className="text-base font-semibold text-slate-900">Working hours and late</h2>
               <p className="mt-1 text-sm text-slate-600">
                 Set the hours of {company?.name ?? "your company"}. A time in later than the start time plus the grace period is marked <strong className="font-semibold">Late</strong> for you, the coordinator and the Dean.
-                The same hours are used to work out each intern&apos;s expected end date. Leave both times empty if you do not want late tracking.
+                The end time is also the cutoff: interns can no longer time in after it, and a time in that was never closed is timed out at it. The grace period below is also the extra time allowed after the end time.
+                The same hours are used to work out each intern&apos;s expected end date. Leave both times empty if you do not want these rules.
               </p>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -159,7 +160,7 @@ export default function AttendanceSettings() {
               <FormField label="End time">
                 <Input type="time" value={hours.work_end} onChange={(e) => setHours((h) => ({ ...h, work_end: e.target.value }))} />
               </FormField>
-              <FormField label="Grace period (minutes)" hint="Minutes after the start before a time in counts as late.">
+              <FormField label="Grace period (minutes)" hint="Minutes of leeway after the start (before Late) and after the end (last time in, auto time out).">
                 <Input type="text" inputMode="numeric" autoComplete="off" value={hours.late_grace_minutes} onChange={(e) => setHours((h) => ({ ...h, late_grace_minutes: cleanNumber(e.target.value, { maxDigits: 3 }) }))} />
               </FormField>
             </div>

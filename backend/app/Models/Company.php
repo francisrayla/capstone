@@ -55,6 +55,35 @@ class Company extends Model
         return max(1.0, round($hours, 2));
     }
 
+    /** The grace period the supervisor set, in minutes: used after the start (late) and after the end (cutoff and auto time out). */
+    public function graceMinutes(): int
+    {
+        return (int) ($this->late_grace_minutes ?? 10);
+    }
+
+    /** The moment the working day ends on the given local date (Manila), as a UTC instant; null without a schedule. */
+    public function scheduledEndOn(string $localDate): ?\Illuminate\Support\Carbon
+    {
+        if (!$this->hasSchedule()) {
+            return null;
+        }
+
+        return \Illuminate\Support\Carbon::parse("{$localDate} {$this->scheduleEnd()}:00", LocalTime::tz())->utc();
+    }
+
+    /**
+     * True once the working day of the moment's own local date is over, grace period included. The time of day is
+     * all that counts, so it also answers for an offline entry that is being sent later. False while the company has
+     * no schedule.
+     */
+    public function isPastClosing(\DateTimeInterface|string|null $moment): bool
+    {
+        $local = LocalTime::of($moment);
+        $end = $local ? $this->scheduledEndOn($local->format('Y-m-d')) : null;
+
+        return $end !== null && $local->gt($end->copy()->addMinutes($this->graceMinutes())->setTimezone($local->getTimezone()));
+    }
+
     /**
      * Minutes after the scheduled start when this clock-in is past the start plus the grace period, else null.
      * Null as well while the company has no schedule.

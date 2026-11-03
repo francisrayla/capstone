@@ -628,7 +628,7 @@ class InternMonitoringController extends Controller
             'steps' => AttendanceSessions::steps($companyMode, $rows),
             'day_ends_at' => $dayEndsAt,
             // Why clocking in is closed (not started yet, finished, inactive), or null when it is open.
-            'clock_block' => $deployment->attendanceBlock(LocalTime::today()),
+            'clock_block' => $deployment->attendanceBlock(LocalTime::today(), now()),
             // The company's working hours (late tracking) and when the internship is expected to end.
             'schedule' => $deployment->company?->schedulePayload(),
             'internship' => ['end_label' => $deployment->end_date?->format('F j, Y')],
@@ -737,7 +737,7 @@ class InternMonitoringController extends Controller
         $today = LocalTime::date($clockTime);
 
         // Not before the first day of the internship, and not once the required hours are rendered.
-        if ($block = $deployment->attendanceBlock($today)) {
+        if ($block = $deployment->attendanceBlock($today, $clockTime)) {
             return response()->json(['success' => false, 'message' => $block['message'], 'code' => $block['code']], 422);
         }
 

@@ -645,6 +645,7 @@ const BLOCK_TITLES = {
   not_started: "Your internship hasn't started yet",
   finished: "You've completed your internship hours",
   inactive: "Attendance is closed",
+  after_hours: "Working hours are over for today",
 };
 
 /** What the today-card should show, combining the server's answer (possibly

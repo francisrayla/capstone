@@ -121,7 +121,7 @@ class InternshipDeployment extends Model
      *
      * @return array{code:string,message:string,starts_on:?string}|null
      */
-    public function attendanceBlock(string|Carbon|null $date = null): ?array
+    public function attendanceBlock(string|Carbon|null $date = null, ?Carbon $at = null): ?array
     {
         if ($this->status === 'inactive') {
             return ['code' => 'inactive', 'starts_on' => null,
@@ -138,6 +138,13 @@ class InternshipDeployment extends Model
                 'message' => $this->status === 'completed' || $required <= 0
                     ? 'Your internship is completed, so attendance is now closed.'
                     : "You have completed your {$required} required hours, so attendance is now closed."];
+        }
+        // `$at` is the moment of the punch: once the supervisor's time out (and the grace) has passed, no time in.
+        if ($at !== null && $this->company?->isPastClosing($at)) {
+            $end = \Illuminate\Support\Carbon::createFromFormat('H:i', $this->company->scheduleEnd())->format('g:i A');
+
+            return ['code' => 'after_hours', 'starts_on' => null,
+                'message' => "Working hours ended at {$end}, so you can no longer time in today. If you worked later, ask your supervisor to log it for you."];
         }
 
         return null;

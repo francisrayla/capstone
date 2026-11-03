@@ -233,18 +233,17 @@ class Attendance extends Model
      */
     public static function autoCloseStale(): void
     {
-        // A half day is closed sooner than a whole one.
-        static::with('deployment.intern')->whereNotNull('clock_in')
+        static::with('deployment.intern', 'deployment.company')->whereNotNull('clock_in')
             ->whereNull('clock_out')
-            ->where('clock_in', '<=', now()->subHours(self::WORKDAY_HOURS / 2))
+            ->where('clock_in', '<=', now())
             ->get()
             ->each(function (self $a) {
-                $hours = $a->session === self::FULL ? self::WORKDAY_HOURS : self::WORKDAY_HOURS / 2;
-                if ($a->clock_in->gt(now()->subHours($hours))) {
+                $timeOut = $a->autoTimeOut();
+                if (!$timeOut) {
                     return;
                 }
                 $a->update([
-                    'clock_out' => $a->clock_in->copy()->addHours($hours),
+                    'clock_out' => $timeOut,
                     'auto_clocked_out' => true,
                 ]);
                 // A morning that was never closed is not the end of the day.
@@ -255,6 +254,32 @@ class Attendance extends Model
                 // This runs inside ordinary requests, so a failed notification must never break one.
                 rescue(fn () => $a->notifyAutoClosed());
             });
+    }
+
+    /**
+     * The time out the system stamps on a shift that was never closed, or null while it is not due yet.
+     *
+     * With a company schedule the shift ends at the supervisor's time out (never longer than the longest shift),
+     * and it is closed once the supervisor's grace period after that time has passed. A morning, and a company with no schedule
+     * (or a time in that is already after the time out), keep the old rule: closed WORKDAY_HOURS (half of it for a
+     * morning or afternoon) after the time in.
+     */
+    public function autoTimeOut(): ?\Illuminate\Support\Carbon
+    {
+        $company = $this->deployment?->company;
+        $scheduledEnd = $this->session !== self::AM && $company ? $company->scheduledEndOn(LocalTime::date($this->clock_in)) : null;
+
+        if ($scheduledEnd && $scheduledEnd->gt($this->clock_in)) {
+            if (now()->lt($scheduledEnd->copy()->addMinutes($company->graceMinutes()))) {
+                return null;
+            }
+
+            return $scheduledEnd->min($this->clock_in->copy()->addHours(self::maxHoursFor($this->session)));
+        }
+
+        $hours = self::maxHoursFor($this->session);
+
+        return $this->clock_in->gt(now()->subHours($hours)) ? null : $this->clock_in->copy()->addHours($hours);
     }
 
     /** Longest a single shift may last: a whole day, or half of one for a morning / afternoon. */
