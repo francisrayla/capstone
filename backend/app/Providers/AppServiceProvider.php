@@ -21,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
     {
         \App\Support\RateLimits::register();
 
+        // MAIL_MAILER=brevo: mail goes out over Brevo's HTTPS API (SMTP is blocked on the Railway plan in use).
+        \Illuminate\Support\Facades\Mail::extend('brevo', fn (array $config) => new \App\Mail\BrevoTransport($config['key'] ?? config('services.brevo.key')));
+
         // Open task screens reload when a task, subtask, proof, comment or rating changes.
         \App\Services\TaskLiveUpdates::register();
 
